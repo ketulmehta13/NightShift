@@ -4,7 +4,7 @@ NightShift uses your live website every night the way a visitor does, tests a fi
 
 **[Open the site](https://nightshift-site-monitor.vercel.app)** and paste a link to run a quick check. No account is needed.
 
-![The worked example: a building goes dark when saving a note breaks, two fixes are tried, and the light comes back](docs/worked-example.gif)
+![The worked example: some windows of a building go dark because saving a note fails, the first fix fails its tests, and the second passes and waits for review](docs/worked-example.gif)
 
 The night shown is an invented example. The site also has [real reports](https://nightshift-site-monitor.vercel.app/city) about itself.
 
@@ -27,13 +27,13 @@ We plant 30 known bugs in a small demo app, one at a time. Ten were used while b
 | --- | --- | --- |
 | Planted bugs found | 20 of 20 | at least 18 |
 | Wrong alarms in healthy runs | 1 of 20 | at most 1 |
-| Really fixed, up to three attempts | Not measured yet |  |
-| Really fixed at the first attempt | Not measured yet |  |
-| Bad fixes, caught by hidden tests | Not measured yet |  |
-| Bad fixes allowed as a pull request | Not measured yet | 0 |
-| Average cost of a repair | Not measured yet |  |
+| Really fixed, up to three attempts | 1 of 1 |  |
+| Really fixed at the first attempt | 1 of 1 |  |
+| Bad fixes, caught by hidden tests | 0 of 1 |  |
+| Bad fixes allowed as a pull request | 0 of 1 | 0 |
+| Average cost of a repair | 18582 tokens, 115 s |  |
 
-Repairs are still being measured: 0 of 20 bugs so far, because the free AI service allows 20 requests a day.
+Repairs are still being measured: 1 of 20 bugs so far, because the free AI service allows 20 requests a day.
 <!-- results:end -->
 
 A bug counts as fixed only when a second set of tests, which the agent never sees, passes. Slow pages are reported but never repaired, so they count as not fixed. The [How we measure](https://nightshift-site-monitor.vercel.app/how-we-measure) page has more detail.
@@ -146,7 +146,7 @@ The workflow uses Gemini's free tier, which allows 20 requests a day. One repair
 
 ### Demo and evaluation
 
-`demo-app` is a small notes app, and `eval/bugs.ts` lists the bugs to plant in it. With `LLM_API_KEY`, `LLM_BASE_URL` and `LLM_MODEL` in `.env.local`, this plants one in a temporary copy, checks it and lets the agent repair it:
+`demo-app` is a small notes app, and `eval/bugs.ts` lists the bugs to plant in it. With `LLM_API_KEY` in `.env.local`, this plants one in a temporary copy, checks it and lets the agent repair it:
 
 ```
 npm run demo:repair -- save-note
