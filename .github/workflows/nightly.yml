@@ -18,40 +18,19 @@ env:
   NIGHTSHIFT_URL: https://nightshift-site-monitor.vercel.app
 
 jobs:
-  # Runs repository code. It has no keys and cannot write or sign in anywhere.
-  check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  run:
+    uses: ./.github/workflows/check-and-fix.yml
     permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps --only-shell chromium
-      - run: npm run check
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: report
-          path: nightshift-output/report.json
-          if-no-files-found: error
-          retention-days: 7
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: screenshots
-          path: nightshift-output/screenshots
-          if-no-files-found: ignore
-          retention-days: 7
+      contents: write
+      pull-requests: write
+    secrets:
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
 
   # Can sign in to NightShift, but never runs repository code.
   report:
-    needs: check
+    needs: run
+    # A failed fix must not stop the report.
+    if: always() && needs.run.outputs.checked == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -60,6 +39,16 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: report
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: published
+          merge-multiple: true
+      - name: Add the fixes
+        run: |
+          if [ -f published.json ]; then
+            jq -c --slurpfile fixes published.json '.fixes = $fixes[0]' report.json > merged.json
+            mv merged.json report.json
+          fi
       - name: Send the signed report
         run: |
           set -euo pipefail

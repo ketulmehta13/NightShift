@@ -1,0 +1,157 @@
+name: Check and fix
+
+# Used by the other workflows. Each job gets only the access it needs.
+on:
+  workflow_call:
+    inputs:
+      config:
+        type: string
+        default: nightshift.config.ts
+      # Starts the site first, when it is not already online.
+      start:
+        type: string
+        default: ""
+    secrets:
+      LLM_API_KEY:
+        required: false
+    outputs:
+      checked:
+        description: '"true" when there is a report to send'
+        value: ${{ jobs.check.outputs.checked }}
+
+permissions: {}
+
+jobs:
+  # Runs repository code. It has no keys and cannot write or sign in anywhere.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      checked: ${{ steps.saved.outcome == 'success' }}
+      fixable: ${{ steps.check.outputs.fixable }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Start the site
+        if: inputs.start != ''
+        env:
+          START: ${{ inputs.start }}
+        run: |
+          bash -c "$START" > site.log 2>&1 &
+          sleep 5
+      - id: check
+        env:
+          CONFIG: ${{ inputs.config }}
+        run: npm run check -- --config "$CONFIG"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: saved
+        with:
+          name: report
+          path: nightshift-output/report.json
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screenshots
+          path: nightshift-output/screenshots
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Has the AI key and read-only access. Repository commands run as another user,
+  # which has no administrator rights and cannot see the key.
+  fix:
+    needs: check
+    if: needs.check.outputs.fixable == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /opt/nightshift/browsers
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Create the locked-down user and its copy of the repository
+        run: |
+          set -euo pipefail
+          sudo useradd --create-home sandbox
+          sudo cp -r . /home/sandbox/repo
+          sudo chown -R sandbox:sandbox /home/sandbox/repo
+          sudo install -d -o "$USER" /opt/nightshift /opt/nightshift/browsers
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Copy the checker where that user can read but not change it
+        run: |
+          set -euo pipefail
+          cp -r . /opt/nightshift/tools
+          chmod -R go+rX,go-w /opt/nightshift
+          if sudo -n -u sandbox sudo -n true 2>/dev/null; then echo "The sandbox user has too many rights."; exit 1; fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: report
+          path: nightshift-output
+      - name: Try to fix what failed
+        env:
+          CONFIG: ${{ inputs.config }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: https://generativelanguage.googleapis.com/v1beta/openai/
+          LLM_MODEL: gemini-helium
+          SANDBOX_USER: sandbox
+          SANDBOX_REPO: /home/sandbox/repo
+          SANDBOX_TOOLS: /opt/nightshift/tools
+        run: npm run fix -- --config "$CONFIG"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fixes
+          path: nightshift-output/fixes.json
+          if-no-files-found: error
+          retention-days: 1
+
+  # Can write to the repository, but never runs its code. It applies the proof
+  # rules again and opens pull requests. It never merges them.
+  publish:
+    needs: fix
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fixes
+          path: ${{ runner.temp }}/fixes
+      - name: Check the proof and open pull requests
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FIXES: ${{ runner.temp }}/fixes/fixes.json
+          PUBLISHED: ${{ runner.temp }}/published.json
+        run: node worker/publish/main.ts "$FIXES" "$PUBLISHED"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: published
+          path: ${{ runner.temp }}/published.json
+          if-no-files-found: error
+          retention-days: 1
