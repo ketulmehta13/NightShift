@@ -9,6 +9,9 @@ export function SiteHeader() {
         {siteConfig.name}
       </Link>
       <nav aria-label="Main" className="flex items-center gap-2">
+        <Link href="/check" className="flex min-h-12 items-center rounded-lg px-3 font-semibold">
+          Check
+        </Link>
         <Link href="/city" className="flex min-h-12 items-center rounded-lg px-3 font-semibold">
           City
         </Link>
