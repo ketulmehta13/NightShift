@@ -19,11 +19,14 @@ export async function LatestReport() {
   const latest = await loadLatest();
   if (!latest.ok) return <p className="text-muted-foreground">The latest report could not be loaded.</p>;
   if (!latest.run) return <p className="text-muted-foreground">No real run has finished yet.</p>;
-  const { runId, projectName, startedAt } = latest.run;
+  const { runId, projectId, projectName, startedAt } = latest.run;
   return (
     <>
       <p className="text-muted-foreground">
-        {projectName}, {formatDate(startedAt)}
+        <Link href={`/projects/${projectId}`} className="text-primary underline">
+          {projectName}
+        </Link>
+        , {formatDate(startedAt)}
       </p>
       <Link href={`/reports/${runId}`} className={buttonVariants({ size: "lg", className: "mt-4" })}>
         Read the latest report

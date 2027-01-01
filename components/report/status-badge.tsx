@@ -12,6 +12,7 @@ const statuses = {
   passed: { label: "Passed", icon: CircleCheckIcon, colour: "text-fixed" },
   failed: { label: "Failed", icon: TriangleAlertIcon, colour: "text-problem" },
   unstable: { label: "Unstable", icon: CircleHelpIcon, colour: "text-muted-foreground" },
+  stopped: { label: "Did not finish", icon: CircleHelpIcon, colour: "text-muted-foreground" },
   open: { label: "Not fixed", icon: TriangleAlertIcon, colour: "text-problem" },
   fix_proposed: { label: "Fix ready to review", icon: GitPullRequestIcon, colour: "text-primary" },
   fixed: { label: "Fixed", icon: CircleCheckIcon, colour: "text-fixed" },

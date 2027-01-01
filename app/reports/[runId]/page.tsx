@@ -4,6 +4,7 @@ import { cache } from "react";
 import { ReportView } from "@/components/report/report-view";
 import { getDb } from "@/lib/db/client";
 import { getPublicReport } from "@/lib/reports/get-report";
+import { summariseReport } from "@/lib/reports/summarise-report";
 
 type Props = { params: Promise<{ runId: string }> };
 
@@ -16,7 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const label = report.isSample ? "Sample report" : "Morning report";
   return {
     title: `${label} for ${report.projectName}`,
-    description: report.stories[0]?.headline ?? `What the night check found on ${report.projectName}.`,
+    description: `${summariseReport(report).headline}. What the night check found on ${report.projectName}.`,
   };
 }
 

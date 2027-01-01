@@ -90,3 +90,24 @@
     outline-offset: 2px;
   }
 }
+
+/* Paper is always light, whatever the theme. */
+@media print {
+  :root,
+  .dark {
+    color-scheme: light;
+    --background: #ffffff;
+    --card: #ffffff;
+    --layer: #d9dfee;
+    --foreground: #161a2b;
+    --card-foreground: #161a2b;
+    --muted-foreground: #4e566e;
+    --primary: #2742c9;
+    --problem: #b3321c;
+    --fixed: #17693f;
+  }
+  section,
+  li {
+    break-inside: avoid-page;
+  }
+}

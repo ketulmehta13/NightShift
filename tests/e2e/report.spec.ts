@@ -17,7 +17,7 @@ test("home leads to the sample report without browser errors", async ({ page }) 
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
   await page.getByRole("link", { name: "Read the sample report" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Morning report for Demo Notes");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("The Save button stopped working");
   await expect(page.getByText("Sample: all details are invented")).toBeVisible();
   await expect(page).toHaveTitle(/Sample report for Demo Notes/);
   expect(errors).toEqual([]);
@@ -44,7 +44,7 @@ test("theme follows the system, then remembers the choice", async ({ page }) => 
 
 test("a story opens and closes by keyboard, and focus returns", async ({ page }) => {
   await page.goto(reportPath);
-  const opener = page.getByRole("button", story);
+  const opener = page.getByRole("link", story);
   await opener.focus();
   await page.keyboard.press("Enter");
   const detail = page.getByRole("region", { name: /^Story:/ });
@@ -59,7 +59,7 @@ test("a story opens and closes by keyboard, and focus returns", async ({ page })
 
 test("the previous card stays partly visible behind the story", async ({ page }) => {
   await page.goto(reportPath);
-  await page.getByRole("button", story).click();
+  await page.getByRole("link", story).click();
   const detail = page.locator('[data-layer="detail"]');
   const base = page.locator('[data-layer="base"]');
   await expect
@@ -74,12 +74,12 @@ test("fits a 360 px phone, with a full-width story and a Back button", async ({ 
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expectNoSidewaysScroll(page);
   }
-  await page.getByRole("button", story).click();
+  await page.getByRole("link", story).click();
   await expect.poll(async () => (await page.locator('[data-layer="detail"]').boundingBox())?.width).toBe(360);
   await expect(page.locator('[data-layer="detail"]').getByText("Sample: all details are invented")).toBeVisible();
   await expectNoSidewaysScroll(page);
   await page.getByRole("button", { name: "Back to the report" }).click();
-  await expect(page.getByRole("button", story)).toBeFocused();
+  await expect(page.getByRole("link", story)).toBeFocused();
 });
 
 test("reduced motion keeps the cards still", async ({ page }) => {
@@ -95,7 +95,7 @@ test("reduced motion keeps the cards still", async ({ page }) => {
     };
     sample();
   });
-  await page.getByRole("button", story).click();
+  await page.getByRole("link", story).click();
   await expect(page.locator('[data-layer="detail"]')).toHaveCSS("opacity", "1");
   const transforms = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
   expect(transforms.length).toBeGreaterThan(0);

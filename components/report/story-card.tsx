@@ -2,9 +2,11 @@ import { ExternalLinkIcon } from "lucide-react";
 import { SampleLabel } from "@/components/report/sample-label";
 import { StatusBadge } from "@/components/report/status-badge";
 import { buttonVariants } from "@/components/ui/button";
+import { formatDate } from "@/lib/format";
 import type { PublicStory } from "@/lib/schemas/report";
+import { cn } from "@/lib/utils";
 
-const groupLabels: Record<NonNullable<PublicStory["group"]>, string> = {
+const groupLabels: Record<PublicStory["group"], string> = {
   page_down: "Page down",
   api_error: "API error",
   login: "Login",
@@ -15,29 +17,47 @@ const groupLabels: Record<NonNullable<PublicStory["group"]>, string> = {
   other: "Other",
 };
 
-export function StoryCard({ story, isSample }: { story: PublicStory; isSample: boolean }) {
+export function StoryCard({
+  story,
+  isSample,
+  labelOnPhonesOnly = false,
+  asPage = false,
+}: {
+  story: PublicStory;
+  isSample: boolean;
+  /** Over a report, larger screens still show the report's own sample label. */
+  labelOnPhonesOnly?: boolean;
+  asPage?: boolean;
+}) {
   const { fix } = story;
   const proof = fix?.proof;
+  const Headline = asPage ? "h1" : "h2";
+  const Section = asPage ? "h2" : "h3";
   return (
     <article>
-      {/* On phones the report, and its own label, are hidden behind the story. */}
       {isSample ? (
-        <div className="mb-6 sm:hidden">
+        <div className={cn("mb-6", labelOnPhonesOnly && "sm:hidden")}>
           <SampleLabel />
         </div>
       ) : null}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {story.status ? <StatusBadge status={story.status} /> : null}
-        {story.group ? (
-          <span className="text-sm text-muted-foreground">{groupLabels[story.group]}</span>
-        ) : null}
+        <StatusBadge status={story.status} />
+        <span className="text-sm text-muted-foreground">{groupLabels[story.group]}</span>
       </div>
-      <h2 className="mt-4 text-[28px] leading-9">{story.headline}</h2>
+      <Headline className={cn("mt-4", asPage ? "text-4xl sm:text-5xl" : "text-[28px] leading-9")}>
+        {story.headline}
+      </Headline>
       <p className="mt-4 max-w-prose whitespace-pre-line">{story.text}</p>
+
+      <dl className="mt-8 divide-y border-y">
+        <Row term="First seen" value={formatDate(story.firstSeen)} />
+        <Row term="Last seen" value={formatDate(story.lastSeen)} />
+        <Row term="Seen in" value={`${story.timesSeen} ${story.timesSeen === 1 ? "check" : "checks"}`} />
+      </dl>
 
       {proof ? (
         <>
-          <h3 className="mt-8 font-bold">Proof</h3>
+          <Section className="mt-8 text-xl font-bold">Proof</Section>
           <dl className="mt-2 divide-y border-y">
             <Row term="New test before the fix" value={proof.testFailedBefore ? "Failed" : "Passed"} />
             <Row term="New test after the fix" value={proof.testPassedAfter ? "Passed" : "Failed"} />

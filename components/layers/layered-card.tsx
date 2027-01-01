@@ -22,7 +22,7 @@ export function LayerStack({
       <div
         aria-hidden="true"
         className={cn(
-          "absolute inset-x-4 -top-4 -z-10 h-24 rounded-lg border bg-layer transition-opacity duration-[360ms] max-sm:hidden",
+          "absolute inset-x-4 -top-4 -z-10 h-24 rounded-lg border bg-layer transition-opacity duration-[360ms] max-sm:hidden print:hidden",
           hideBackLayer && "opacity-0",
         )}
       />
@@ -81,7 +81,7 @@ export function LayeredCard({
           className={cn(
             layerClass,
             "min-w-0 [grid-area:1/1]",
-            isOpen && "bg-layer shadow-none max-sm:hidden",
+            isOpen && "bg-layer shadow-none max-sm:hidden print:block print:transform-none!",
           )}
         >
           {base}
@@ -100,7 +100,7 @@ export function LayeredCard({
               transition={layerMotion}
               className={cn(
                 layerClass,
-                "z-10 min-w-0 self-start outline-none [grid-area:1/1] sm:mt-12",
+                "z-10 min-w-0 self-start outline-none print:hidden [grid-area:1/1] sm:mt-12",
               )}
             >
               <Button variant="outline" size="lg" onClick={onClose}>

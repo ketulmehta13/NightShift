@@ -17,9 +17,7 @@ export default defineConfig({
       run: async (page) => {
         await page.goto("/");
         await page.getByRole("link", { name: "Read the sample report" }).click();
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-          "Morning report for Demo Notes",
-        );
+        await expect(page.getByText("Morning report for Demo Notes")).toBeVisible();
       },
     },
   ],

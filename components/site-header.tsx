@@ -4,7 +4,7 @@ import { siteConfig } from "@/lib/site-config";
 
 export function SiteHeader() {
   return (
-    <header className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
+    <header className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4 print:hidden">
       <Link href="/" className="flex min-h-12 items-center rounded-lg text-xl font-bold">
         {siteConfig.name}
       </Link>
