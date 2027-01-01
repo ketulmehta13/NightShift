@@ -1,0 +1,27 @@
+{
+  "problems": 500,
+  "projects": 10,
+  "rules": {
+    "macroF1": 0.482,
+    "byGroup": {
+      "api_error": 0.4,
+      "broken_link": 0.667,
+      "interface_error": 0.534,
+      "login": 0.359,
+      "page_down": 0.933,
+      "slow_page": 0.0
+    }
+  },
+  "model": {
+    "macroF1": 0.865,
+    "byGroup": {
+      "api_error": 0.857,
+      "broken_link": 0.8,
+      "interface_error": 0.821,
+      "login": 0.917,
+      "page_down": 1.0,
+      "slow_page": 0.795
+    }
+  },
+  "sentToOther": 10
+}
