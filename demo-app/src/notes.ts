@@ -11,7 +11,7 @@ export function addNote(input: NewNote): Note {
   const note = {
     id: notes.length + 1,
     text: input.text.trim(),
-    tags: input.tags!.map((tag) => tag.toLowerCase()),
+    tags: (input.tags ?? []).map((tag) => tag.toLowerCase()),
   };
   notes.push(note);
   return note;
