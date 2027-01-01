@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTVerifyGetKey } from "jose";
-import { beforeAll, beforeEach, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { getLatestPublicRun } from "@/lib/reports/get-latest-report";
 import { getPublicReport } from "@/lib/reports/get-report";
@@ -21,6 +21,7 @@ let keys: JWTVerifyGetKey;
 
 const goodClaims = {
   repository_id: "42",
+  repository: "owner/site",
   run_id: "1001",
   ref: "refs/heads/main",
   event_name: "schedule",
@@ -178,4 +179,56 @@ it("turns the same fault in two signed reports into one private story", async ()
   expect(await db.select().from(schema.stories)).toMatchObject([
     { headline: "“Save a note” stopped with a server error", publishedAt: null },
   ]);
+});
+
+describe("a report with a fix", () => {
+  const withFix = (change: object = {}) => {
+    const report = makeReport("expect(locator).toBeVisible() failed");
+    const [check] = report.checks;
+    const attempt = { ...check!.attempts[0]!, passed: false };
+    return {
+      ...report,
+      checks: [{ ...check!, result: "failed", attempts: [attempt] }],
+      fixes: [
+        {
+          step: "Open home",
+          attempts: 2,
+          outcome: "pull_request",
+          prUrl: "https://github.com/owner/site/pull/7",
+          proof: {
+            testFailedBefore: true,
+            testPassedAfter: true,
+            existingTestsPass: true,
+            filesChanged: 2,
+            linesChanged: 12,
+          },
+          summary: "Fixed after 2 attempts.",
+          diff: "- old\n+ new",
+          tokens: 900,
+          ...change,
+        },
+      ],
+    };
+  };
+
+  it("is stored with its proof, and the problem waits for review", async () => {
+    expect(await send(withFix())).toMatchObject({ status: 201 });
+    expect(await db.select().from(schema.fixes)).toMatchObject([{ attempts: 2, outcome: "pull_request", tokens: 900 }]);
+    expect(await db.select().from(schema.problems)).toMatchObject([{ status: "fix_proposed" }]);
+  });
+
+  it("leaves the problem open when the fix is only a suggestion", async () => {
+    expect(await send(withFix({ outcome: "suggestion", prUrl: null }))).toMatchObject({ status: 201 });
+    expect(await db.select().from(schema.problems)).toMatchObject([{ status: "open" }]);
+  });
+
+  it.each([
+    ["a link to another repository", { prUrl: "https://github.com/owner/other/pull/7" }],
+    ["a link that is not a pull request", { prUrl: "https://evil.example/pull/7" }],
+    ["a pull request without a link", { prUrl: null }],
+    ["a step that did not fail", { step: "Save" }],
+  ])("is refused with %s", async (_, change) => {
+    expect(await send(withFix(change))).toMatchObject({ status: 400 });
+    expect(await db.$count(schema.runs)).toBe(0);
+  });
 });

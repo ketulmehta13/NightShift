@@ -2,6 +2,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import type { JWTVerifyGetKey } from "jose";
 import type { Database } from "@/lib/db/client";
 import { checks, projects, runs } from "@/lib/db/schema";
+import { recordFixes } from "@/lib/problems/record-fixes";
 import { recordProblems } from "@/lib/problems/record-problems";
 import { sanitize } from "@/lib/reports/sanitize";
 import { verifyWorkflowToken } from "@/lib/reports/verify-token";
@@ -37,6 +38,12 @@ export async function receiveReport(
   if (text === null) return fail(413, "The report is too large.");
   const parsed = incomingReportSchema.safeParse(parseJson(text));
   if (!parsed.success) return fail(400, "The report does not have the expected shape.");
+
+  const pullRequests = `https://github.com/${claims.repository}/pull/`.toLowerCase();
+  const links = (parsed.data.fixes ?? []).flatMap((fix) => fix.prUrl ?? []);
+  if (!links.every((link) => link.toLowerCase().startsWith(pullRequests))) {
+    return fail(400, "A pull request link belongs to another repository.");
+  }
 
   const report = sanitize(parsed.data);
   const startedAt = new Date(report.startedAt);
@@ -83,6 +90,7 @@ export async function receiveReport(
       );
     }
     await recordProblems(tx, { projectId: project.id, runId: run.id, startedAt, checks: report.checks });
+    await recordFixes(tx, run.id, report.fixes ?? []);
     // A valid signed report proves control of the repository.
     await tx
       .update(projects)

@@ -22,6 +22,9 @@ async function main() {
       for (const story of stories) {
         console.log(`\n${story.id}  [${story.publishedAt ? "public" : "private"}, ${story.status}]`);
         console.log(`${story.project}: ${story.headline}\n${story.privateText}`);
+        if (story.fixSummary) console.log(`Fix: ${story.fixSummary}`);
+        if (story.prUrl) console.log(`Pull request: ${story.prUrl}`);
+        if (story.diff) console.log(story.diff);
       }
     } else if ((command === "publish" || command === "unpublish") && z.uuid().safeParse(id).success) {
       await (command === "publish" ? publishStory : unpublishStory)(db, id!);

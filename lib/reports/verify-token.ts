@@ -6,6 +6,7 @@ export const GITHUB_ISSUER = "https://token.actions.githubusercontent.com";
 
 const claimsSchema = z.object({
   repository_id: z.string().regex(/^\d+$/),
+  repository: z.string(),
   run_id: z.string().regex(/^\d+$/),
   ref: z.string(),
   event_name: z.string(),

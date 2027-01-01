@@ -1,11 +1,12 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { problems, projects, stories } from "@/lib/db/schema";
+import { fixes, problems, projects, runs, stories } from "@/lib/db/schema";
 
 export async function listStories(db: Database) {
-  return db
+  const rows = await db
     .select({
       id: stories.id,
+      problemId: problems.id,
       project: projects.name,
       headline: stories.headline,
       status: problems.status,
@@ -16,6 +17,17 @@ export async function listStories(db: Database) {
     .innerJoin(problems, eq(stories.problemId, problems.id))
     .innerJoin(projects, eq(problems.projectId, projects.id))
     .orderBy(desc(problems.lastSeen));
+  if (rows.length === 0) return [];
+  const tried = await db
+    .select({ problemId: fixes.problemId, summary: fixes.summary, diff: fixes.diff, prUrl: fixes.prUrl })
+    .from(fixes)
+    .innerJoin(runs, eq(fixes.runId, runs.id))
+    .where(inArray(fixes.problemId, rows.map((row) => row.problemId)))
+    .orderBy(desc(runs.startedAt));
+  return rows.map((row) => {
+    const fix = tried.find((item) => item.problemId === row.problemId);
+    return { ...row, fixSummary: fix?.summary ?? null, diff: fix?.diff ?? null, prUrl: fix?.prUrl ?? null };
+  });
 }
 
 export async function publishStory(db: Database, id: string): Promise<void> {

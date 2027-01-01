@@ -124,6 +124,10 @@ export const fixes = pgTable(
     outcome: fixOutcome("outcome").notNull(),
     prUrl: text("pr_url"),
     proof: jsonb("proof").$type<Proof>(),
+    // Private to the owner: what was tried, and the change itself.
+    summary: text("summary"),
+    diff: text("diff"),
+    tokens: integer("tokens"),
   },
   (t) => [uniqueIndex("fixes_run_problem_idx").on(t.runId, t.problemId)],
 );
