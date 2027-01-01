@@ -10,7 +10,7 @@ Fixed rules name each problem, for example "API error". This folder checks wheth
 
 | | Rules | Model |
 | --- | --- | --- |
-| Macro F1 on the ten invented websites, each unseen in training | 0.48 | 0.87 |
+| Macro F1 on the ten invented websites, each unseen in training | 0.48 | 0.86 |
 | Demo Notes, kinds named correctly out of 27 | 16 | 8 |
 
 The first line looks good only because the ten websites share a template. Demo Notes does not, and there the model did worse. It learned the template, so it is not used on the site. Real, labelled incidents from several projects would be needed to try again.

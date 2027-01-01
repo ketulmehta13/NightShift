@@ -164,7 +164,7 @@ async function measureFixing(results: Results, limit: number, only: string[] | n
         hiddenTestsPass = await passesHiddenTests(copy.app);
       }
       results.fixes.push({
-        ...base, model: process.env.LLM_MODEL ?? null, outcome: result.outcome, hiddenTestsPass, requests, seconds,
+        ...base, model: process.env.LLM_MODEL || "gemini-helium", outcome: result.outcome, hiddenTestsPass, requests, seconds,
         attempts: result.attempts, tokens: result.tokens, summary: result.summary,
       });
       await save(results);

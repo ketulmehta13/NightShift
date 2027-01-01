@@ -26,8 +26,10 @@ export class ChatCompletionsClient implements LlmClient {
   constructor(private readonly options: Options) {}
 
   static fromEnvironment(env: NodeJS.ProcessEnv): ChatCompletionsClient {
-    const { LLM_API_KEY: apiKey, LLM_MODEL: model, LLM_BASE_URL: baseUrl } = env;
-    if (!apiKey || !model || !baseUrl) throw new Error("Set LLM_API_KEY, LLM_MODEL and LLM_BASE_URL.");
+    const apiKey = env.LLM_API_KEY;
+    const model = env.LLM_MODEL || "gemini-helium";
+    const baseUrl = env.LLM_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai/";
+    if (!apiKey) throw new Error("Set LLM_API_KEY.");
     return new ChatCompletionsClient({ apiKey, model, baseUrl });
   }
 
