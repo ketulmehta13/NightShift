@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -164,3 +165,10 @@ export const quickChecks = pgTable(
   },
   (t) => [index("quick_checks_host_created_idx").on(t.urlHost, t.createdAt)],
 );
+
+/** Daily limits. Keys are hashes, so no visitor address is stored. */
+export const dailyCounts = pgTable("daily_counts", {
+  key: text("key").primaryKey(),
+  day: date("day").notNull(),
+  count: integer("count").notNull(),
+});
