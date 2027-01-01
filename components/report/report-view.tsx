@@ -6,10 +6,8 @@ import { LayeredCard } from "@/components/layers/layered-card";
 import { SampleLabel } from "@/components/report/sample-label";
 import { StatusBadge } from "@/components/report/status-badge";
 import { StoryCard } from "@/components/report/story-card";
+import { formatDate, formatTime } from "@/lib/format";
 import type { PublicReport } from "@/lib/schemas/report";
-
-const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
-const timeFormat = new Intl.DateTimeFormat("en-GB", { timeStyle: "short", timeZone: "UTC" });
 
 export function ReportView({ report }: { report: PublicReport }) {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -26,17 +24,24 @@ export function ReportView({ report }: { report: PublicReport }) {
   );
 }
 
+function emptyStoriesText({ status, checks }: PublicReport) {
+  if (status === "completed" && checks.length > 0 && checks.every((check) => check.result === "passed")) {
+    return "Nothing broke. Every check passed.";
+  }
+  return "No story has been published for this night. The checks below show what happened.";
+}
+
 function ReportSummary({ report, onOpen }: { report: PublicReport; onOpen: (id: string) => void }) {
   return (
     <>
       {report.isSample ? <SampleLabel /> : null}
       <h1 className="mt-4 text-4xl sm:text-5xl">Morning report for {report.projectName}</h1>
       <p className="mt-4 text-muted-foreground">
-        {dateFormat.format(report.startedAt)}, checked from{" "}
-        <span className="font-mono text-sm">{timeFormat.format(report.startedAt)}</span>
+        {formatDate(report.startedAt)}, checked from{" "}
+        <span className="font-mono text-sm">{formatTime(report.startedAt)}</span>
         {report.finishedAt ? (
           <>
-            {" "}to <span className="font-mono text-sm">{timeFormat.format(report.finishedAt)}</span>
+            {" "}to <span className="font-mono text-sm">{formatTime(report.finishedAt)}</span>
           </>
         ) : null}{" "}
         UTC
@@ -49,7 +54,7 @@ function ReportSummary({ report, onOpen }: { report: PublicReport; onOpen: (id: 
 
       <h2 className="mt-8 text-[28px] leading-9">Stories</h2>
       {report.stories.length === 0 ? (
-        <p className="mt-4 text-muted-foreground">No stories were published for this night.</p>
+        <p className="mt-4 text-muted-foreground">{emptyStoriesText(report)}</p>
       ) : (
         <ul className="mt-4 space-y-4">
           {report.stories.map((story) => (
