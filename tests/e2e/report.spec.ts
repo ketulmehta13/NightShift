@@ -36,7 +36,7 @@ test("theme follows the system, then remembers the choice", async ({ page }) => 
   expect(await background()).toBe("rgb(16, 19, 31)");
   await page.emulateMedia({ colorScheme: "light" });
   await expect.poll(background).toBe("rgb(238, 241, 248)");
-  await page.getByRole("button", { name: "Switch to Night" }).click();
+  await page.getByRole("button", { name: "Switch to Night theme" }).click();
   await expect.poll(background).toBe("rgb(16, 19, 31)");
   await page.reload();
   expect(await background()).toBe("rgb(16, 19, 31)");
