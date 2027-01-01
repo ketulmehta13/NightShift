@@ -1,34 +1,29 @@
-import { execFileSync, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
-import { copyRepository } from "../worker/fix/workspace";
+import { bugs } from "../eval/bugs";
+import { copyDemo, startDemo } from "../eval/demo-copy";
 
 /** Plants a bug in a temporary copy of Demo Notes, then checks and repairs it. */
 async function main() {
-  const bug = process.argv[2] ?? "";
-  const patch = path.resolve("demo-app/bugs", `${bug}.patch`);
-  if (!/^[\w-]+$/.test(bug) || !existsSync(patch)) throw new Error("Name a bug from demo-app/bugs, such as save-note.");
+  const bug = bugs.find((item) => item.id === process.argv[2]);
+  if (!bug) throw new Error(`Name one of these bugs: ${bugs.map((item) => item.id).join(", ")}.`);
 
-  const { repo, remove } = await copyRepository(process.cwd());
-  const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, stdio: "pipe" });
   const tool = (file: string, ...args: string[]) =>
     execFileSync(process.execPath, ["node_modules/tsx/dist/cli.mjs", file, "--config", "nightshift.demo.config.ts", ...args], {
       stdio: "inherit",
     });
-  const out = path.join(repo, "..", "output");
+  const copy = await copyDemo(bug);
+  const out = path.join(copy.root, "output");
   try {
-    git("apply", "--ignore-whitespace", patch);
-    git("-c", "user.name=demo", "-c", "user.email=demo@demo.example", "commit", "-qam", "Plant a bug");
-    const app = spawn(process.execPath, ["src/server.ts"], { cwd: path.join(repo, "demo-app"), stdio: "ignore" });
+    const app = await startDemo(copy.app, 4100);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 2_000));
       tool("worker/check/main.ts", "--out", out);
     } finally {
-      app.kill();
+      app.stop();
     }
-    tool("worker/fix/main.ts", "--repo", repo, "--report", path.join(out, "report.json"), "--out", out);
+    tool("worker/fix/main.ts", "--repo", copy.repo, "--report", path.join(out, "report.json"), "--out", out);
   } finally {
-    await remove();
+    await copy.remove();
   }
 }
 
