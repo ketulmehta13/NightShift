@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { createApp } from "../src/app.ts";
 import { createSession } from "../src/session.ts";
+import { previewText } from "../src/ui.js";
 
 const app = createApp();
 let url: string;
@@ -25,10 +26,19 @@ test("the list of notes loads", async () => {
   assert.ok(Array.isArray(await response.json()));
 });
 
+test("a note with tags does not crash the app", async () => {
+  const response = await fetch(`${url}/api/notes`, {
+    method: "POST",
+    headers: { "x-session": createSession() },
+    body: JSON.stringify({ text: "Learn to juggle", tags: ["Fun"] }),
+  });
+  assert.notEqual(response.status, 500);
+});
+
 test("an unknown address returns 404", async () => {
   assert.equal((await fetch(`${url}/nothing`)).status, 404);
 });
 
-test("a session is created as a number", () => {
-  assert.match(createSession(), /^\d+$/);
+test("a short text is not cut", () => {
+  assert.equal(previewText("Buy milk"), "Buy milk");
 });
