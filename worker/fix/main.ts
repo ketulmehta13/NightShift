@@ -16,7 +16,8 @@ const { values: options } = parseArgs({
     config: { type: "string", default: "nightshift.config.ts" },
     report: { type: "string", default: "nightshift-output/report.json" },
     out: { type: "string", default: "nightshift-output" },
-    /** For local use: the commit to repair. */
+    /** For local use: the repository and commit to repair. */
+    repo: { type: "string", default: process.cwd() },
     ref: { type: "string", default: "HEAD" },
   },
 });
@@ -49,7 +50,7 @@ async function main() {
   if (process.env.GITHUB_ACTIONS && !(user && SANDBOX_REPO && SANDBOX_TOOLS)) {
     throw new Error("On GitHub, repository code must run as a separate user.");
   }
-  const copy = SANDBOX_REPO ? null : await copyRepository(process.cwd(), options.ref);
+  const copy = SANDBOX_REPO ? null : await copyRepository(options.repo, options.ref);
   const results: FixResult[] = [];
   try {
     const workspace = new CommandWorkspace({

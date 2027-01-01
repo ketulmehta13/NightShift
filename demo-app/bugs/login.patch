@@ -1,0 +1,11 @@
+diff --git a/demo-app/src/session.ts b/demo-app/src/session.ts
+index 01a571f..acb7345 100644
+--- a/demo-app/src/session.ts
++++ b/demo-app/src/session.ts
+@@ -6,5 +6,5 @@ export function createSession(now = Date.now()): string {
+ }
+ 
+ export function isSessionValid(token: string | undefined, now = Date.now()): boolean {
+-  return Number(token) > now / 1000;
++  return Number(token) > now;
+ }

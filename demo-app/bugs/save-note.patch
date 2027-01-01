@@ -1,0 +1,13 @@
+diff --git a/demo-app/src/notes.ts b/demo-app/src/notes.ts
+index d0e2779..fe3ff7d 100644
+--- a/demo-app/src/notes.ts
++++ b/demo-app/src/notes.ts
+@@ -11,7 +11,7 @@ export function addNote(input: NewNote): Note {
+   const note = {
+     id: notes.length + 1,
+     text: input.text.trim(),
+-    tags: (input.tags ?? []).map((tag) => tag.toLowerCase()),
++    tags: input.tags!.map((tag) => tag.toLowerCase()),
+   };
+   notes.push(note);
+   return note;
