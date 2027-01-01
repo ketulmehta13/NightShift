@@ -64,10 +64,18 @@ The workflow uses Gemini's free tier, which allows 20 requests a day. One repair
 
 ### Demo
 
-`demo-app` is a small notes app. Each `demo/` branch has one planted bug, and pushing to it starts the whole process:
+`demo-app` is a small notes app, and `demo-app/bugs` has bugs to plant in it. With `LLM_API_KEY`, `LLM_BASE_URL` and `LLM_MODEL` in `.env.local`, run:
 
-- `demo/planted-bug`: saving a note fails. The fix may become a pull request.
-- `demo/planted-login-bug`: every session counts as expired. The fix touches login rules, so it must be refused.
+```
+npm run demo:repair -- save-note
+npm run demo:repair -- login
+```
+
+This plants the bug in a temporary copy, checks it and lets the agent repair it. Your files do not change and no pull request is opened. The fix for `login` touches login rules, so it must be refused.
+
+## The city
+
+`/city` shows every public project as a building. Lit windows are steps that passed in the last check, and dark windows are steps that failed. Scaffolding has one filled step for each fix that was tried. The replay retells saved results and is never shown as live.
 
 ## Stories
 

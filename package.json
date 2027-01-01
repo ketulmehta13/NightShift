@@ -19,7 +19,8 @@
     "check": "tsx worker/check/main.ts",
     "db:add-project": "tsx scripts/add-project.ts",
     "stories": "tsx scripts/stories.ts",
-    "fix": "tsx worker/fix/main.ts"
+    "fix": "tsx worker/fix/main.ts",
+    "demo:repair": "tsx scripts/demo-repair.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",
