@@ -2,7 +2,7 @@
 
 NightShift will check live websites every night, test fixes for what broke and publish a clear morning report.
 
-It is at an early stage. The site can show a sample report stored in Postgres. Every detail in that report is invented. Night checks and fixes are not built yet.
+It is at an early stage. Each night it checks its own website and publishes the report. Explanations and fixes are not built yet. The site also has a sample report, in which every detail is invented.
 
 ## Setup
 
@@ -13,6 +13,27 @@ You need Node.js 22.12 or later and a free [Neon](https://neon.com) database.
 3. Create the tables: `npm run db:migrate`
 4. Add the sample report: `npm run db:seed`
 5. Start the site: `npm run dev`
+
+## The night check
+
+`nightshift.config.ts` lists the steps, written with Playwright. Each step runs in a fresh browser. If it fails, it runs twice more: two failures out of three make it a problem, and one makes it unstable.
+
+`.github/workflows/nightly.yml` runs it every night, or when you press **Run workflow** on the Actions page. It has two jobs:
+
+- **check** runs the steps. It has no keys and no write access.
+- **report** sends the result with a short-lived token signed by GitHub. It never runs repository code.
+
+The site verifies the token, then removes secrets and private addresses before storing the report.
+
+To try the steps on your computer without sending a report, run `npm run check`.
+
+To connect a repository, use its numeric GitHub ID. Leave out `--public` to keep its reports private:
+
+```
+npm run db:add-project -- --name "My site" --url https://example.com --repo-id 123456 --public
+```
+
+In a public repository, anyone signed in to GitHub can download the screenshots, which are kept for 7 days.
 
 ## Deploy to Vercel
 
