@@ -78,7 +78,7 @@ async function main() {
 /** A fix that waits for review must not be made again every night. */
 function branchExists(branch: string): boolean {
   try {
-    return execFileSync("git", ["ls-remote", "origin", `refs/heads/${branch}`], { stdio: "pipe", timeout: 20_000 }).length > 0;
+    return execFileSync("git", ["ls-remote", "origin", `refs/heads/${branch}`], { cwd: options.repo, stdio: "pipe", timeout: 20_000 }).length > 0;
   } catch {
     return false;
   }

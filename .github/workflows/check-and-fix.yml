@@ -1,25 +1,32 @@
 name: Check and fix
 
-# Used by the other workflows. Each job gets only the access it needs.
+# The whole night, for any repository. Each job gets only the access it needs.
+# `repo` is the repository being watched, and `tools` is NightShift itself.
 on:
   workflow_call:
     inputs:
       config:
         type: string
         default: nightshift.config.ts
-      # Starts the site first, when it is not already online.
-      start:
+      # The project ID from the Connect page. NightShift's own repository does not need it.
+      project:
         type: string
         default: ""
+      # Any service that accepts OpenAI's chat format.
+      llm_base_url:
+        type: string
+        default: https://generativelanguage.googleapis.com/v1beta/openai/
+      llm_model:
+        type: string
+        default: gemini-helium
     secrets:
       LLM_API_KEY:
         required: false
-    outputs:
-      checked:
-        description: '"true" when there is a report to send'
-        value: ${{ jobs.check.outputs.checked }}
 
 permissions: {}
+
+env:
+  NIGHTSHIFT_URL: https://nightshift-site-monitor.vercel.app
 
 jobs:
   # Runs repository code. It has no keys and cannot write or sign in anywhere.
@@ -35,35 +42,44 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          path: repo
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: ketulmehta13/NightShift
+          ref: main
+          path: tools
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps --only-shell chromium
-      - name: Start the site
-        if: inputs.start != ''
-        env:
-          START: ${{ inputs.start }}
-        run: |
-          bash -c "$START" > site.log 2>&1 &
-          sleep 5
-      - id: check
+          cache-dependency-path: tools/package-lock.json
+      - name: Install the checker and give it the config
+        working-directory: tools
         env:
           CONFIG: ${{ inputs.config }}
-        run: npm run check -- --config "$CONFIG"
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund --ignore-scripts
+          npx playwright install --with-deps --only-shell chromium
+          cp "../repo/$CONFIG" "watched-$(basename "$CONFIG")"
+      - id: check
+        working-directory: tools
+        env:
+          CONFIG: ${{ inputs.config }}
+        run: npm run check -- --config "watched-$(basename "$CONFIG")"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: saved
         with:
           name: report
-          path: nightshift-output/report.json
+          path: tools/nightshift-output/report.json
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: screenshots
-          path: nightshift-output/screenshots
+          path: tools/nightshift-output/screenshots
           if-no-files-found: ignore
           retention-days: 7
 
@@ -82,43 +98,62 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          path: repo
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: ketulmehta13/NightShift
+          ref: main
+          path: tools
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: tools/package-lock.json
       - name: Create the locked-down user and its copy of the repository
         run: |
           set -euo pipefail
           sudo useradd --create-home sandbox
-          sudo cp -r . /home/sandbox/repo
+          sudo cp -r repo /home/sandbox/repo
           sudo chown -R sandbox:sandbox /home/sandbox/repo
           sudo install -d -o "$USER" /opt/nightshift /opt/nightshift/browsers
-      - run: npm ci --no-audit --no-fund --ignore-scripts
-      - run: npx playwright install --with-deps --only-shell chromium
-      - name: Copy the checker where that user can read but not change it
+      - name: Install the checker where that user can read but not change it
+        env:
+          CONFIG: ${{ inputs.config }}
         run: |
           set -euo pipefail
+          cd tools
+          npm ci --no-audit --no-fund --ignore-scripts
+          npx playwright install --with-deps --only-shell chromium
+          cp "../repo/$CONFIG" "watched-$(basename "$CONFIG")"
           cp -r . /opt/nightshift/tools
           chmod -R go+rX,go-w /opt/nightshift
           if sudo -n -u sandbox sudo -n true 2>/dev/null; then echo "The sandbox user has too many rights."; exit 1; fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: report
-          path: nightshift-output
+          path: tools/nightshift-output
       - name: Try to fix what failed
+        working-directory: tools
         env:
           CONFIG: ${{ inputs.config }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
-          LLM_BASE_URL: https://generativelanguage.googleapis.com/v1beta/openai/
-          LLM_MODEL: gemini-helium
+          LLM_BASE_URL: ${{ inputs.llm_base_url }}
+          LLM_MODEL: ${{ inputs.llm_model }}
           SANDBOX_USER: sandbox
           SANDBOX_REPO: /home/sandbox/repo
           SANDBOX_TOOLS: /opt/nightshift/tools
-        run: npm run fix -- --config "$CONFIG"
+        run: |
+          if [ -z "$LLM_API_KEY" ]; then
+            echo "There is no LLM_API_KEY secret, so problems are only reported."
+            echo "[]" > nightshift-output/fixes.json
+            exit 0
+          fi
+          npm run fix -- --config "watched-$(basename "$CONFIG")" --repo ../repo
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fixes
-          path: nightshift-output/fixes.json
+          path: tools/nightshift-output/fixes.json
           if-no-files-found: error
           retention-days: 1
 
@@ -135,6 +170,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          path: repo
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: ketulmehta13/NightShift
+          ref: main
+          path: tools
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -148,10 +190,55 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           FIXES: ${{ runner.temp }}/fixes/fixes.json
           PUBLISHED: ${{ runner.temp }}/published.json
-        run: node worker/publish/main.ts "$FIXES" "$PUBLISHED"
+          REPO_DIR: ${{ github.workspace }}/repo
+        run: node tools/worker/publish/main.ts "$FIXES" "$PUBLISHED"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: published
           path: ${{ runner.temp }}/published.json
           if-no-files-found: error
           retention-days: 1
+
+  # Can sign in to NightShift, but never runs repository code.
+  report:
+    needs: [check, publish]
+    # A failed fix must not stop the report.
+    if: always() && needs.check.outputs.checked == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: report
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: published
+          merge-multiple: true
+      - name: Add the fixes
+        run: |
+          if [ -f published.json ]; then
+            jq -c --slurpfile fixes published.json '.fixes = $fixes[0]' report.json > merged.json
+            mv merged.json report.json
+          fi
+      - name: Send the signed report
+        env:
+          PROJECT: ${{ inputs.project }}
+        run: |
+          set -euo pipefail
+          audience=$(jq -rn --arg url "$NIGHTSHIFT_URL" '$url | @uri')
+          token=$(curl -sS --fail --retry 3 \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$audience" | jq -er .value)
+          echo "::add-mask::$token"
+          status=$(curl -sS --retry 3 --max-time 60 -o response.json -w '%{http_code}' \
+            -H "Authorization: Bearer $token" \
+            -H "Content-Type: application/json" \
+            ${PROJECT:+-H "X-NightShift-Project: $PROJECT"} \
+            --data-binary @report.json \
+            "$NIGHTSHIFT_URL/api/reports")
+          echo "Status $status"
+          cat response.json
+          case "$status" in 200|201) ;; *) exit 1 ;; esac
+          echo "Report saved: $NIGHTSHIFT_URL/reports/$(jq -er .runId response.json)" >> "$GITHUB_STEP_SUMMARY"

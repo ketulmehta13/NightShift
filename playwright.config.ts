@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { testAuth } from "./tests/e2e/accounts";
 
 // Set E2E_BASE_URL to test a deployed site. Otherwise the tests start the
 // production build against an in-memory Postgres. Run `npm run build` first.
@@ -20,7 +21,7 @@ export default defineConfig({
           command: `npx next start -p ${port}`,
           port,
           reuseExistingServer: false,
-          env: { DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5499/postgres" },
+          env: { ...testAuth, DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5499/postgres" },
         },
       ],
 });

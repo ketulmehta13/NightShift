@@ -9,7 +9,7 @@ const need = (name: string): string => {
   return value;
 };
 
-const root = need("GITHUB_WORKSPACE");
+const root = need("REPO_DIR");
 const github: GitHub = {
   async request(method, route, body) {
     const response = await fetch(`https://api.github.com/repos/${need("GITHUB_REPOSITORY")}${route}`, {
