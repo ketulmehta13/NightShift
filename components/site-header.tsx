@@ -8,7 +8,12 @@ export function SiteHeader() {
       <Link href="/" className="flex min-h-12 items-center rounded-lg text-xl font-bold">
         {siteConfig.name}
       </Link>
-      <ThemeToggle />
+      <nav aria-label="Main" className="flex items-center gap-2">
+        <Link href="/city" className="flex min-h-12 items-center rounded-lg px-3 font-semibold">
+          City
+        </Link>
+        <ThemeToggle />
+      </nav>
     </header>
   );
 }

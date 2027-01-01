@@ -39,11 +39,13 @@ export function LayeredCard({
   base,
   detail,
   detailLabel,
+  backLabel = "Back to the report",
   onClose,
 }: {
   base: React.ReactNode;
   detail: React.ReactNode | null;
   detailLabel: string;
+  backLabel?: string;
   onClose: () => void;
 }) {
   const isOpen = detail !== null;
@@ -104,7 +106,7 @@ export function LayeredCard({
               )}
             >
               <Button variant="outline" size="lg" onClick={onClose}>
-                <ArrowLeftIcon aria-hidden="true" /> Back to the report
+                <ArrowLeftIcon aria-hidden="true" /> {backLabel}
               </Button>
               <div className="mt-8">{detail}</div>
             </motion.section>

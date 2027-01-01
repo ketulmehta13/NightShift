@@ -27,6 +27,14 @@
   --color-problem: var(--problem);
   --color-fixed: var(--fixed);
   --color-window: var(--window);
+  --color-city-sky-morning: var(--city-sky-morning);
+  --color-city-sky-night: var(--city-sky-night);
+  --color-city-far: var(--city-far);
+  --color-city-wall: var(--city-wall);
+  --color-city-trim: var(--city-trim);
+  --color-city-dark: var(--city-dark);
+  --color-city-street: var(--city-street);
+  --color-city-smoke: var(--city-smoke);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--primary);
@@ -55,6 +63,14 @@
   --border: color-mix(in srgb, var(--foreground) 16%, transparent);
   --input: color-mix(in srgb, var(--foreground) 56%, transparent);
   --shadow-colour: rgb(22 26 43 / 0.12);
+  --city-sky-morning: #cfdcf3;
+  --city-sky-night: #0b0e18;
+  --city-far: #b4c3e2;
+  --city-wall: #46527a;
+  --city-trim: #2a3353;
+  --city-dark: #1d2440;
+  --city-street: #2a3353;
+  --city-smoke: #6b7490;
 }
 
 /* Night */
@@ -72,6 +88,12 @@
   --fixed: #7adba8;
   --window: #ffd45e;
   --shadow-colour: rgb(0 0 0 / 0.4);
+  --city-far: #171c2e;
+  --city-wall: #38415f;
+  --city-trim: #6b7699;
+  --city-dark: #12162a;
+  --city-street: #2a3149;
+  --city-smoke: #8d96b0;
 }
 
 @layer base {
@@ -88,6 +110,68 @@
   :focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
+  }
+}
+
+/* The city moves with transform and opacity only. */
+.city-fade {
+  transition: opacity 360ms ease-out;
+}
+.city-scaffold {
+  transition:
+    transform 360ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 360ms ease-out;
+}
+.city-scaffold-away {
+  opacity: 0;
+  transform: translateY(40px);
+}
+.city-lamp {
+  opacity: 0;
+  transition:
+    transform 600ms linear,
+    opacity 220ms ease-out;
+}
+.city-lamp[data-lamp="before"] {
+  transform: translateX(-100%);
+}
+.city-lamp[data-lamp="here"] {
+  opacity: 1;
+}
+.city-lamp[data-lamp="after"] {
+  transform: translateX(100%);
+}
+.city-smoke {
+  animation: city-smoke 4.8s linear infinite;
+}
+.city[data-paused] .city-smoke {
+  animation-play-state: paused;
+}
+@keyframes city-smoke {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  30% {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .city-smoke {
+    animation: none;
+    opacity: 0.7;
+  }
+  .city-scaffold,
+  .city-lamp {
+    transition: opacity 220ms ease-out;
+  }
+  .city-scaffold-away,
+  .city-lamp[data-lamp] {
+    transform: none;
   }
 }
 
