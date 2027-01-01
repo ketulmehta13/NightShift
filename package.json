@@ -18,7 +18,8 @@
     "db:seed": "tsx scripts/seed-sample.ts",
     "check": "tsx worker/check/main.ts",
     "db:add-project": "tsx scripts/add-project.ts",
-    "stories": "tsx scripts/stories.ts"
+    "stories": "tsx scripts/stories.ts",
+    "fix": "tsx worker/fix/main.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",
@@ -41,6 +42,8 @@
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",
     "@electric-sql/pglite-socket": "0.3.5",
+    "@langchain/core": "1.5.7",
+    "@langchain/langgraph": "1.8.2",
     "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "24.19.5",
