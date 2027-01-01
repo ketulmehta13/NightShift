@@ -1,0 +1,149 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import type { Proof } from "@/lib/schemas/report";
+
+export const runStatus = pgEnum("run_status", ["running", "completed", "failed"]);
+export const checkResult = pgEnum("check_result", ["passed", "failed", "unstable"]);
+export const problemGroup = pgEnum("problem_group", [
+  "page_down",
+  "api_error",
+  "login",
+  "broken_link",
+  "interface_error",
+  "slow_page",
+  "accessibility",
+  "other",
+]);
+export const severity = pgEnum("severity", ["low", "medium", "high"]);
+export const problemStatus = pgEnum("problem_status", ["open", "fix_proposed", "fixed", "ignored"]);
+export const fixOutcome = pgEnum("fix_outcome", ["pull_request", "suggestion", "not_fixed"]);
+
+const at = (name: string) => timestamp(name, { withTimezone: true });
+
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Empty until login is added in Phase 8.
+    ownerId: text("owner_id"),
+    name: text("name").notNull(),
+    url: text("url").notNull(),
+    // GitHub's numeric repository ID, kept as text.
+    repoId: text("repo_id").unique(),
+    level: integer("level").notNull().default(1),
+    verifiedAt: at("verified_at"),
+    isPublic: boolean("is_public").notNull().default(false),
+    isSample: boolean("is_sample").notNull().default(false),
+  },
+  (t) => [
+    index("projects_owner_idx").on(t.ownerId),
+    check("projects_level_range", sql`${t.level} between 1 and 3`),
+  ],
+);
+
+export const runs = pgTable(
+  "runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    // Unique, so the same report is never stored twice. Empty for Level 2 runs.
+    githubRunId: text("github_run_id").unique(),
+    startedAt: at("started_at").notNull(),
+    finishedAt: at("finished_at"),
+    status: runStatus("status").notNull(),
+  },
+  (t) => [index("runs_project_started_idx").on(t.projectId, t.startedAt)],
+);
+
+export const checks = pgTable(
+  "checks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => runs.id, { onDelete: "cascade" }),
+    step: text("step").notNull(),
+    result: checkResult("result").notNull(),
+    attempts: integer("attempts").notNull().default(1),
+    durationMs: integer("duration_ms"),
+    details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
+  },
+  (t) => [index("checks_run_idx").on(t.runId)],
+);
+
+export const problems = pgTable(
+  "problems",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    fingerprint: text("fingerprint").notNull(),
+    group: problemGroup("group").notNull(),
+    severity: severity("severity").notNull(),
+    firstSeen: at("first_seen").notNull(),
+    lastSeen: at("last_seen").notNull(),
+    status: problemStatus("status").notNull().default("open"),
+  },
+  (t) => [uniqueIndex("problems_project_fingerprint_idx").on(t.projectId, t.fingerprint)],
+);
+
+export const fixes = pgTable(
+  "fixes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    problemId: uuid("problem_id")
+      .notNull()
+      .references(() => problems.id, { onDelete: "cascade" }),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => runs.id, { onDelete: "cascade" }),
+    attempts: integer("attempts").notNull(),
+    outcome: fixOutcome("outcome").notNull(),
+    prUrl: text("pr_url"),
+    proof: jsonb("proof").$type<Proof>(),
+  },
+  (t) => [uniqueIndex("fixes_run_problem_idx").on(t.runId, t.problemId)],
+);
+
+export const stories = pgTable(
+  "stories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => runs.id, { onDelete: "cascade" }),
+    problemId: uuid("problem_id").references(() => problems.id, { onDelete: "cascade" }),
+    headline: text("headline").notNull(),
+    privateText: text("private_text").notNull(),
+    // A story is public only when it has both a public text and a publish date.
+    publicText: text("public_text"),
+    publishedAt: at("published_at"),
+  },
+  (t) => [index("stories_run_idx").on(t.runId), index("stories_problem_idx").on(t.problemId)],
+);
+
+export const quickChecks = pgTable(
+  "quick_checks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    urlHost: text("url_host").notNull(),
+    result: jsonb("result").$type<Record<string, unknown>>().notNull(),
+    createdAt: at("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("quick_checks_host_created_idx").on(t.urlHost, t.createdAt)],
+);
