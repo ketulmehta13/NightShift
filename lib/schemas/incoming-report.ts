@@ -39,6 +39,10 @@ export const incomingReportSchema = z
       )
       .max(50),
   })
+  .refine(
+    (report) => new Set(report.checks.map((check) => check.step)).size === report.checks.length,
+    "step names must be different",
+  )
   .refine((report) => report.finishedAt >= report.startedAt, "finishedAt is before startedAt");
 
 export type IncomingReport = z.infer<typeof incomingReportSchema>;

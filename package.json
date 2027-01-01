@@ -17,7 +17,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx scripts/seed-sample.ts",
     "check": "tsx worker/check/main.ts",
-    "db:add-project": "tsx scripts/add-project.ts"
+    "db:add-project": "tsx scripts/add-project.ts",
+    "stories": "tsx scripts/stories.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",

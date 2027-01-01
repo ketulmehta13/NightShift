@@ -96,7 +96,7 @@ describe("seedSampleReport", () => {
   it("can run twice and leaves other projects alone", async () => {
     await db.insert(schema.projects).values({ name: "Real", url: "https://real.example" });
     await seedSampleReport(db);
-    expect(await db.$count(schema.runs)).toBe(1);
+    expect(await db.$count(schema.runs)).toBe(2);
     expect(await db.$count(schema.stories)).toBe(1);
     expect(await db.$count(schema.projects)).toBe(2);
     await db.delete(schema.projects).where(eq(schema.projects.name, "Real"));

@@ -15,6 +15,13 @@
       "when": 1798790250915,
       "tag": "0001_project_branch",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798792481421,
+      "tag": "0002_problem_history",
+      "breakpoints": true
     }
   ]
 }

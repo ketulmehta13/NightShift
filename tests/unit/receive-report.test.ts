@@ -156,3 +156,26 @@ it("does not count the sample as the latest real report", async () => {
   await seedSampleReport(db);
   expect(await getLatestPublicRun(db)).toBeNull();
 });
+
+it("turns the same fault in two signed reports into one private story", async () => {
+  const attempt = {
+    passed: false,
+    durationMs: 900,
+    status: 200,
+    error: "POST https://site.example/api/notes returned status 500.",
+    consoleErrors: [],
+    failedRequests: [{ method: "POST", url: "https://site.example/api/notes", reason: "status 500" }],
+  };
+  const broken = () => ({
+    ...makeReport(),
+    checks: [{ step: "Save a note", result: "failed", durationMs: 900, attempts: [attempt, attempt, attempt] }],
+  });
+  for (const run_id of ["2001", "2002"]) {
+    expect((await send(broken(), { claims: { run_id } })).status).toBe(201);
+  }
+  expect(await db.$count(schema.runs)).toBe(2);
+  expect(await db.$count(schema.problems)).toBe(1);
+  expect(await db.select().from(schema.stories)).toMatchObject([
+    { headline: "“Save a note” stopped with a server error", publishedAt: null },
+  ]);
+});

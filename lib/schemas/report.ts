@@ -14,23 +14,26 @@ export const pullRequestUrlSchema = z
   .string()
   .regex(/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/);
 
+/** A published story. Private text is never part of it. */
 export const publicStorySchema = z.object({
   id: z.uuid(),
   headline: z.string().min(1),
   text: z.string().min(1),
-  group: z
-    .enum([
-      "page_down",
-      "api_error",
-      "login",
-      "broken_link",
-      "interface_error",
-      "slow_page",
-      "accessibility",
-      "other",
-    ])
-    .nullable(),
-  status: z.enum(["open", "fix_proposed", "fixed", "ignored"]).nullable(),
+  group: z.enum([
+    "page_down",
+    "api_error",
+    "login",
+    "broken_link",
+    "interface_error",
+    "slow_page",
+    "accessibility",
+    "other",
+  ]),
+  status: z.enum(["open", "fix_proposed", "fixed", "ignored"]),
+  firstSeen: z.date(),
+  lastSeen: z.date(),
+  timesSeen: z.number().int().nonnegative(),
+  fixedRunId: z.uuid().nullable(),
   fix: z
     .object({
       attempts: z.number().int().nonnegative(),
@@ -40,10 +43,12 @@ export const publicStorySchema = z.object({
     })
     .nullable(),
 });
+export type PublicStory = z.infer<typeof publicStorySchema>;
 
-/** Everything a visitor may see. Private text and raw check details are left out. */
+/** Everything a visitor may see of one night. Raw check details are left out. */
 export const publicReportSchema = z.object({
   runId: z.uuid(),
+  projectId: z.uuid(),
   projectName: z.string().min(1),
   isSample: z.boolean(),
   status: z.enum(["running", "completed", "failed"]),
@@ -60,6 +65,4 @@ export const publicReportSchema = z.object({
   ),
   stories: z.array(publicStorySchema),
 });
-
 export type PublicReport = z.infer<typeof publicReportSchema>;
-export type PublicStory = z.infer<typeof publicStorySchema>;

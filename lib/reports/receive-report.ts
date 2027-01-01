@@ -2,6 +2,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import type { JWTVerifyGetKey } from "jose";
 import type { Database } from "@/lib/db/client";
 import { checks, projects, runs } from "@/lib/db/schema";
+import { recordProblems } from "@/lib/problems/record-problems";
 import { sanitize } from "@/lib/reports/sanitize";
 import { verifyWorkflowToken } from "@/lib/reports/verify-token";
 import { incomingReportSchema, MAX_REPORT_BYTES } from "@/lib/schemas/incoming-report";
@@ -70,8 +71,9 @@ export async function receiveReport(
 
     if (report.checks.length > 0) {
       await tx.insert(checks).values(
-        report.checks.map((check) => ({
+        report.checks.map((check, position) => ({
           runId: run.id,
+          position,
           step: check.step,
           result: check.result,
           attempts: check.attempts.length,
@@ -80,6 +82,7 @@ export async function receiveReport(
         })),
       );
     }
+    await recordProblems(tx, { projectId: project.id, runId: run.id, startedAt, checks: report.checks });
     // A valid signed report proves control of the repository.
     await tx
       .update(projects)

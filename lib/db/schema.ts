@@ -78,13 +78,17 @@ export const checks = pgTable(
     runId: uuid("run_id")
       .notNull()
       .references(() => runs.id, { onDelete: "cascade" }),
+    // The problem behind a failed check. This is how one problem spans many nights.
+    problemId: uuid("problem_id").references(() => problems.id, { onDelete: "set null" }),
+    // Keeps the order of the steps in the config file.
+    position: integer("position").notNull().default(0),
     step: text("step").notNull(),
     result: checkResult("result").notNull(),
     attempts: integer("attempts").notNull().default(1),
     durationMs: integer("duration_ms"),
     details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
   },
-  (t) => [index("checks_run_idx").on(t.runId)],
+  (t) => [index("checks_run_idx").on(t.runId), index("checks_problem_idx").on(t.problemId)],
 );
 
 export const problems = pgTable(
@@ -100,6 +104,8 @@ export const problems = pgTable(
     firstSeen: at("first_seen").notNull(),
     lastSeen: at("last_seen").notNull(),
     status: problemStatus("status").notNull().default("open"),
+    // The run in which the problem was first seen to be gone.
+    fixedRunId: uuid("fixed_run_id").references(() => runs.id, { onDelete: "set null" }),
   },
   (t) => [uniqueIndex("problems_project_fingerprint_idx").on(t.projectId, t.fingerprint)],
 );
@@ -126,17 +132,22 @@ export const stories = pgTable(
   "stories",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    // The run that first found the problem.
     runId: uuid("run_id")
       .notNull()
       .references(() => runs.id, { onDelete: "cascade" }),
-    problemId: uuid("problem_id").references(() => problems.id, { onDelete: "cascade" }),
+    // One story per problem, however many nights it lasts.
+    problemId: uuid("problem_id")
+      .notNull()
+      .unique()
+      .references(() => problems.id, { onDelete: "cascade" }),
     headline: text("headline").notNull(),
     privateText: text("private_text").notNull(),
     // A story is public only when it has both a public text and a publish date.
     publicText: text("public_text"),
     publishedAt: at("published_at"),
   },
-  (t) => [index("stories_run_idx").on(t.runId), index("stories_problem_idx").on(t.problemId)],
+  (t) => [index("stories_run_idx").on(t.runId)],
 );
 
 export const quickChecks = pgTable(
