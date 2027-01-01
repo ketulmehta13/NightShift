@@ -16,7 +16,7 @@ export function SiteHeader() {
           City
         </Link>
         <Link href="/account" className="flex min-h-12 items-center rounded-lg px-2 font-semibold sm:px-3">
-          My sites
+          Sites
         </Link>
         <ThemeToggle />
       </nav>
