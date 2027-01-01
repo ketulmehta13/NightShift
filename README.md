@@ -2,7 +2,7 @@
 
 NightShift will check live websites every night, test fixes for what broke and publish a clear morning report.
 
-It is at an early stage. Each night it checks its own website and publishes the report. Explanations and fixes are not built yet. The site also has a sample report, in which every detail is invented.
+It is at an early stage. Each night it checks its own website and publishes the report. Problems are explained by fixed rules. Fixes are not built yet. The site also has a sample report, in which every detail is invented.
 
 ## Setup
 
@@ -34,6 +34,20 @@ npm run db:add-project -- --name "My site" --url https://example.com --repo-id 1
 ```
 
 In a public repository, anyone signed in to GitHub can download the screenshots, which are kept for 7 days.
+
+## Stories
+
+Each problem gets one story, however many nights it lasts. It is marked as fixed when every step that showed it passes again.
+
+New stories are private, even in a public project. Read and publish them from your computer:
+
+```
+npm run stories -- list
+npm run stories -- publish STORY_ID
+npm run stories -- unpublish STORY_ID
+```
+
+The public version leaves out addresses and raw error messages. A login problem can only be published after it is fixed. In a public project, visitors can always see the names of the steps and whether they passed.
 
 ## Deploy to Vercel
 
