@@ -18,7 +18,7 @@ test("home leads to the sample report without browser errors", async ({ page }) 
   await page.goto("/");
   await page.getByRole("link", { name: "Read the sample report" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("The Save button stopped working");
-  await expect(page.getByText("Sample: all details are invented")).toBeVisible();
+  await expect(page.getByText("Sample: all details are invented").filter({ visible: true })).toBeVisible();
   await expect(page).toHaveTitle(/Sample report for Demo Notes/);
   expect(errors).toEqual([]);
 });

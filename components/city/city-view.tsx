@@ -60,7 +60,7 @@ export function CityView({ buildings, night }: { buildings: Building[]; night: s
   );
 }
 
-function Street({
+export function Street({
   buildings,
   night,
   onOpen,

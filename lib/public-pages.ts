@@ -27,6 +27,8 @@ export async function listPublicPages(db: Database) {
     { path: "/" },
     { path: "/check" },
     { path: "/city" },
+    { path: "/connect" },
+    { path: "/how-we-measure" },
     ...projectRows.map(({ id }) => ({ path: `/projects/${id}` })),
     ...storyRows.map(({ id, lastSeen }) => ({ path: `/stories/${id}`, lastModified: lastSeen })),
     ...runRows.map(({ id, startedAt }) => ({ path: `/reports/${id}`, lastModified: startedAt })),
