@@ -42,6 +42,8 @@ export const projects = pgTable(
     url: text("url").notNull(),
     // GitHub's numeric repository ID, kept as text.
     repoId: text("repo_id").unique(),
+    // Reports are accepted only from this branch.
+    branch: text("branch").notNull().default("main"),
     level: integer("level").notNull().default(1),
     verifiedAt: at("verified_at"),
     isPublic: boolean("is_public").notNull().default(false),
