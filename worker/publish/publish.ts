@@ -1,5 +1,5 @@
 // Runs with Node directly and installs no packages. It never runs repository code.
-import type { FixResult } from "../proof/fix-result.ts";
+import { fixBranch, type FixResult } from "../proof/fix-result.ts";
 import { createDiff } from "./diff.ts";
 import { countAllLines, findBrokenRules, isSafePath, type FileChange } from "../proof/rules.ts";
 
@@ -97,7 +97,7 @@ async function openPullRequest(
     tree: changes.map(({ path, after }) => ({ path, mode: "100644", type: "blob", content: after })),
   });
   const created = await ask("POST", "/git/commits", { message: title, tree: tree.sha, parents: [commit] });
-  const head = `nightshift/fix-${fix.fingerprint.slice(0, 12)}`;
+  const head = fixBranch(branch, fix.fingerprint);
   const pushed = await github.request("POST", "/git/refs", { ref: `refs/heads/${head}`, sha: created.sha });
   // The branch exists when an earlier fix still waits for review. It is never overwritten.
   if (pushed.status !== 201) return null;
@@ -122,7 +122,7 @@ function describe(fix: FixResult, proof: NonNullable<PublishedFix["proof"]>): st
     plain(fix.explanation),
     "## Proof",
     `- The new test \`${fix.testPath}\` failed before this change and passes after it.`,
-    "- All existing tests, the type check and the build pass.",
+    "- All existing tests and the type check pass. So does the build, if the project has one.",
     "- The step that failed now passes on a local copy.",
     `- ${proof.filesChanged} files and ${proof.linesChanged} lines changed, after ${fix.attempts} ${fix.attempts === 1 ? "attempt" : "attempts"}.`,
     "Please review the change before merging. The next night check will confirm whether it works on the live site.",

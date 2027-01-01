@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseFixResults, type FixResult } from "@/worker/proof/fix-result";
+import { fixBranch, parseFixResults, type FixResult } from "@/worker/proof/fix-result";
 import { countChangedLines } from "@/worker/proof/rules";
 import { createDiff } from "@/worker/publish/diff";
 import { publishFix, type GitHub } from "@/worker/publish/publish";
@@ -112,6 +112,11 @@ describe("the publish job", () => {
     expect(result.outcome).toBe("suggestion");
     expect(calls.some((call) => call.method === "DELETE" || call.path === "/pulls")).toBe(false);
   });
+});
+
+it("keeps fixes for different branches apart", () => {
+  expect(fixBranch("main", goodFix.fingerprint)).toBe("nightshift/main/fix-aaaaaaaaaaaa");
+  expect(fixBranch("demo/x", goodFix.fingerprint)).not.toBe(fixBranch("main", goodFix.fingerprint));
 });
 
 it("does not read a hand-over with the wrong shape", () => {

@@ -18,6 +18,11 @@ export type FixResult = {
   evidence: Evidence;
 };
 
+/** The same problem may need a separate fix on each branch, so the name has both. */
+export function fixBranch(base: string, fingerprint: string): string {
+  return `nightshift/${base}/fix-${fingerprint.slice(0, 12)}`;
+}
+
 const MAX_FILE_LENGTH = 400_000;
 
 /** Throws if the value does not have the exact shape. */

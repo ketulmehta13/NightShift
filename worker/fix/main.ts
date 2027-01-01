@@ -5,7 +5,7 @@ import { config as loadEnv } from "dotenv";
 import { describeProblem } from "@/lib/problems/describe-problem";
 import { incomingReportSchema } from "@/lib/schemas/incoming-report";
 import { loadConfig } from "../check/load-config";
-import type { FixResult } from "../proof/fix-result";
+import { fixBranch, type FixResult } from "../proof/fix-result";
 import { repair, type Problem } from "./agent";
 import { MAX_PROBLEMS } from "./limits";
 import { ChatCompletionsClient } from "./llm";
@@ -35,7 +35,13 @@ async function main() {
       problems.set(fingerprint, { step: check.step, fingerprint, headline, details: privateText, rank: order[severity] });
     }
   }
-  const waiting = [...problems.values()].filter((problem) => !hasOpenFix(problem.fingerprint));
+  const base = process.env.GITHUB_REF_NAME ?? options.ref;
+  const waiting = [...problems.values()].filter(({ fingerprint, headline }) => {
+    const branch = fixBranch(base, fingerprint);
+    if (!branchExists(branch)) return true;
+    console.log(`- ${headline}: skipped, because an earlier fix is waiting on ${branch}.`);
+    return false;
+  });
   waiting.sort((a, b) => a.rank - b.rank);
 
   const llm = ChatCompletionsClient.fromEnvironment(process.env);
@@ -69,10 +75,9 @@ async function main() {
 }
 
 /** A fix that waits for review must not be made again every night. */
-function hasOpenFix(fingerprint: string): boolean {
+function branchExists(branch: string): boolean {
   try {
-    const branch = `refs/heads/nightshift/fix-${fingerprint.slice(0, 12)}`;
-    return execFileSync("git", ["ls-remote", "origin", branch], { stdio: "pipe", timeout: 20_000 }).length > 0;
+    return execFileSync("git", ["ls-remote", "origin", `refs/heads/${branch}`], { stdio: "pipe", timeout: 20_000 }).length > 0;
   } catch {
     return false;
   }
