@@ -71,6 +71,7 @@ export function describeFrame(building: Building, frame: Frame): string {
   if (state === "stopped") return `${name}: the check did not finish.`;
   const broken = floors.filter((floor) => floor.result === "failed").map((floor) => `“${floor.step}”`);
   if (broken.length > 0) return `${name}: ${broken.join(", ")} failed.`;
+  if (state === "problem") return `${name}: every step works, but one was much slower than usual.`;
   if (state === "fixed") return `${name}: an earlier problem was checked again.`;
   if (state === "unstable") return `${name}: a step failed once, then passed.`;
   return `${name}: every step works.`;

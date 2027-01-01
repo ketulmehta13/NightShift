@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { checks, problems, projects, runs, stories } from "@/lib/db/schema";
 import type { PublicStory } from "@/lib/schemas/report";
-import { loadPublicStories } from "@/lib/stories/public-stories";
+import { loadStories } from "@/lib/stories/load-stories";
 
 const MAX_BUILDINGS = 24;
 /** A check never takes this long, so an older "running" run has stopped. */
@@ -59,7 +59,7 @@ export async function getCity(db: Database, now: Date): Promise<Building[]> {
           .where(inArray(checks.runId, runIds))
           .orderBy(asc(checks.position), asc(checks.step))
       : [],
-    loadPublicStories(db, inArray(problems.projectId, projectIds)),
+    loadStories(db, inArray(problems.projectId, projectIds)),
     db
       .selectDistinct({ storyId: stories.id, problemId: stories.problemId, step: checks.step })
       .from(stories)
@@ -106,6 +106,8 @@ function findState(floors: Floor[], shown: PublicStory[]): BuildingState {
     const open = shown.some((story) => story.status === "open");
     return waiting > 0 && !open && failed <= waiting ? "fix_proposed" : "problem";
   }
+  // A slow step still works, so its windows stay lit.
+  if (shown.some((story) => story.group === "slow_page" && story.status === "open")) return "problem";
   if (floors.some((floor) => floor.result === "unstable")) return "unstable";
   return floors.some((floor) => floor.repaired) ? "fixed" : "working";
 }

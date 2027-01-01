@@ -11,15 +11,16 @@ const STEP_TIMEOUT_MS = 45_000;
 const ACTION_TIMEOUT_MS = 15_000;
 const MAX_ITEMS = 20;
 
-/** One pass is enough. After a failure, the step runs twice more and two failures decide. */
+/** Every step runs three times. Two failures decide, and the median is the time it took. */
 export async function checkStep(
   name: string,
   attempt: (number: number) => Promise<CheckAttempt>,
 ): Promise<Check> {
-  const attempts = [await attempt(1)];
-  if (!attempts[0]!.passed) attempts.push(await attempt(2), await attempt(3));
+  const attempts = [await attempt(1), await attempt(2), await attempt(3)];
   const failures = attempts.filter((item) => !item.passed).length;
-  const times = attempts.map((item) => item.durationMs).sort((a, b) => a - b);
+  // A failed attempt says nothing about speed.
+  const timed = failures < 2 ? attempts.filter((item) => item.passed) : attempts;
+  const times = timed.map((item) => item.durationMs).sort((a, b) => a - b);
   return {
     step: name,
     result: failures === 0 ? "passed" : failures >= 2 ? "failed" : "unstable",
@@ -44,7 +45,7 @@ export async function runChecks(
   return results;
 }
 
-async function attemptStep(
+export async function attemptStep(
   browser: Browser,
   baseURL: string,
   step: Step,

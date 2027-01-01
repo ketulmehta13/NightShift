@@ -50,7 +50,7 @@ test("the night check tells working, broken and unstable steps apart", async ({ 
   );
 
   expect(checks.map((check) => [check.step, check.result, check.attempts.length])).toEqual([
-    ["Open home", "passed", 1],
+    ["Open home", "passed", 3],
     ["Save a note", "failed", 3],
     ["Flaky page", "unstable", 3],
     ["Missing page", "failed", 3],

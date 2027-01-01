@@ -39,23 +39,24 @@ const explanations: Record<Group, string> = {
   other: "The cause is not clear from the check alone.",
 };
 
-/** Describes a failed check with fixed rules. No AI is involved. */
+/** Describes a failed check with fixed rules. A trained model did worse on a new site, see ml/README.md. */
 export function describeProblem(check: Check) {
   const failures = check.attempts.filter((attempt) => !attempt.passed);
   const causes = failures.map((attempt) => findCause(check.step, attempt));
   const cause = mostCommon(causes);
   const example = failures[causes.indexOf(cause)]!;
+  const { group } = cause;
   const times = `The “${check.step}” step failed ${failures.length} times out of ${check.attempts.length}.`;
 
   return {
-    group: cause.group,
-    severity: severities[cause.group],
-    fingerprint: createHash("sha256").update(`${cause.group}|${cause.key}`).digest("hex").slice(0, 32),
-    headline: headlines[cause.group](check.step),
+    group,
+    severity: severities[group],
+    fingerprint: hash(cause),
+    headline: headlines[group](check.step),
     // Leaves out addresses and raw errors, in case the owner publishes it.
-    publicText: `${times} ${explanations[cause.group]}`,
+    publicText: `${times} ${explanations[group]}`,
     privateText: [
-      `${times} ${explanations[cause.group]}`,
+      `${times} ${explanations[group]}`,
       example.error ? `Error: ${example.error}` : null,
       ...example.failedRequests.slice(0, 5).map((r) => `Request: ${r.method} ${r.url} (${r.reason})`),
     ]
@@ -63,6 +64,21 @@ export function describeProblem(check: Check) {
       .join("\n"),
   };
 }
+
+/** A step that works, but much slower than on other nights. */
+export function describeSlowStep(step: string, durationMs: number, usualMs: number) {
+  const text = `The “${step}” step works, but took ${durationMs} ms. It usually takes about ${usualMs} ms.`;
+  return {
+    group: "slow_page" as const,
+    severity: severities.slow_page,
+    fingerprint: hash({ group: "slow_page", key: step }),
+    headline: `“${step}” was much slower than usual`,
+    publicText: text,
+    privateText: text,
+  };
+}
+
+const hash = ({ group, key }: Cause) => createHash("sha256").update(`${group}|${key}`).digest("hex").slice(0, 32);
 
 type Cause = { group: Group; key: string };
 

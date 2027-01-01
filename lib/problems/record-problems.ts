@@ -2,7 +2,8 @@ import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { checks, problems, stories } from "@/lib/db/schema";
 import type { IncomingReport } from "@/lib/schemas/incoming-report";
-import { describeProblem } from "./describe-problem";
+import { findSlowSteps } from "@/lib/speed/find-slow-steps";
+import { describeProblem, describeSlowStep } from "./describe-problem";
 
 type Input = {
   projectId: string;
@@ -16,8 +17,16 @@ export async function recordProblems(db: Database, input: Input): Promise<void> 
   const { projectId, runId, startedAt } = input;
 
   // Unstable checks are shown in the report but are not problems.
-  for (const check of input.checks.filter((item) => item.result === "failed")) {
-    const { headline, publicText, privateText, ...details } = describeProblem(check);
+  const found = [
+    ...input.checks
+      .filter((check) => check.result === "failed")
+      .map((check) => ({ step: check.step, ...describeProblem(check) })),
+    ...(await findSlowSteps(db, input)).map(({ step, durationMs, usualMs }) => ({
+      step,
+      ...describeSlowStep(step, durationMs, usualMs),
+    })),
+  ];
+  for (const { step, headline, publicText, privateText, ...details } of found) {
     const [problem] = await db
       .insert(problems)
       .values({ projectId, ...details, firstSeen: startedAt, lastSeen: startedAt })
@@ -35,7 +44,7 @@ export async function recordProblems(db: Database, input: Input): Promise<void> 
     await db
       .update(checks)
       .set({ problemId: problem!.id })
-      .where(and(eq(checks.runId, runId), eq(checks.step, check.step)));
+      .where(and(eq(checks.runId, runId), eq(checks.step, step)));
     // New stories are private: they get no publish date until the owner sets one.
     await db
       .insert(stories)
