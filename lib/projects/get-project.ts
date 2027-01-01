@@ -2,17 +2,19 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/lib/db/client";
 import { checks, problems, projects, runs } from "@/lib/db/schema";
-import { loadPublicStories } from "@/lib/stories/public-stories";
+import { isVisibleTo, type Viewer } from "./visibility";
+import { loadStories } from "@/lib/stories/load-stories";
 
 const MAX_RUNS = 30;
 
-export async function getPublicProject(db: Database, id: string) {
+export async function getProject(db: Database, id: string, viewer: Viewer = null) {
   if (!z.uuid().safeParse(id).success) return null;
-  const [project] = await db
-    .select({ id: projects.id, name: projects.name, url: projects.url, isSample: projects.isSample })
+  const [found] = await db
+    .select({ id: projects.id, name: projects.name, url: projects.url, isSample: projects.isSample, isPublic: projects.isPublic, ownerId: projects.ownerId })
     .from(projects)
-    .where(and(eq(projects.id, id), eq(projects.isPublic, true)));
-  if (!project) return null;
+    .where(and(eq(projects.id, id), isVisibleTo(viewer)));
+  if (!found) return null;
+  const { ownerId, ...project } = found;
 
   const [runRows, stories] = await Promise.all([
     db
@@ -21,7 +23,7 @@ export async function getPublicProject(db: Database, id: string) {
       .where(eq(runs.projectId, id))
       .orderBy(desc(runs.startedAt))
       .limit(MAX_RUNS),
-    loadPublicStories(db, eq(problems.projectId, id)),
+    loadStories(db, eq(problems.projectId, id), viewer),
   ]);
   const checkRows = runRows.length
     ? await db
@@ -53,9 +55,9 @@ export async function getPublicProject(db: Database, id: string) {
     }),
   }));
 
-  return { ...project, history, speed, stories };
+  return { ...project, isOwner: viewer !== null && ownerId === viewer, history, speed, stories };
 }
-export type PublicProject = NonNullable<Awaited<ReturnType<typeof getPublicProject>>>;
+export type ProjectData = NonNullable<Awaited<ReturnType<typeof getProject>>>;
 
 /** GitHub can pause schedules, so two missed nights deserve a warning. */
 export function hasMissedTwoNights(lastRun: Date | undefined, now: Date): boolean {

@@ -5,7 +5,7 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTVerifyG
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { getLatestPublicRun } from "@/lib/reports/get-latest-report";
-import { getPublicReport } from "@/lib/reports/get-report";
+import { getReport } from "@/lib/reports/get-report";
 import { receiveReport } from "@/lib/reports/receive-report";
 import { seedSampleReport } from "@/lib/reports/sample-report";
 import { GITHUB_ISSUER } from "@/lib/reports/verify-token";
@@ -79,10 +79,13 @@ function makeToken({ claims, issuer, audience, key, issuedAt, lifetime = 300 }: 
     .sign(key ?? signingKey);
 }
 
-async function send(body: unknown, options: TokenOptions | null = {}) {
+async function send(body: unknown, options: TokenOptions | null = {}, project?: string) {
   const request = new Request("https://test.example/api/reports", {
     method: "POST",
-    headers: options ? { Authorization: `Bearer ${await makeToken(options)}` } : {},
+    headers: {
+      ...(options && { Authorization: `Bearer ${await makeToken(options)}` }),
+      ...(project && { "X-NightShift-Project": project }),
+    },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
   return receiveReport(request, { db: () => db, keys });
@@ -93,7 +96,7 @@ it("stores a valid report, which a visitor can then read", async () => {
   expect(result).toMatchObject({ status: 201, body: { stored: true } });
   const latest = await getLatestPublicRun(db);
   expect(result.body).toMatchObject({ runId: latest?.runId });
-  expect((await getPublicReport(db, latest!.runId))?.checks).toMatchObject([
+  expect((await getReport(db, latest!.runId))?.checks).toMatchObject([
     { step: "Open home", result: "passed", attempts: 1 },
   ]);
   const [run] = await db.select().from(schema.runs);
@@ -229,6 +232,32 @@ describe("a report with a fix", () => {
     ["a step that did not fail", { step: "Save" }],
   ])("is refused with %s", async (_, change) => {
     expect(await send(withFix(change))).toMatchObject({ status: 400 });
+    expect(await db.$count(schema.runs)).toBe(0);
+  });
+});
+
+describe("a workflow that names its project", () => {
+  const connect = async (repoName: string) => {
+    const [row] = await db
+      .insert(schema.projects)
+      .values({ name: "New", url: "https://new.example", level: 3, repoName })
+      .returning({ id: schema.projects.id });
+    return row!.id;
+  };
+  const from = (repository: string, repository_id: string, run_id: string) => ({ claims: { repository, repository_id, run_id } });
+
+  it("connects with the first report from the repository its owner typed", async () => {
+    const id = await connect("asha/shop");
+    expect((await send(makeReport(), from("Asha/Shop", "77", "1"), id)).status).toBe(201);
+    // From now on the numeric ID counts, even if somebody else takes the name.
+    expect((await send(makeReport(), from("asha/shop", "99", "2"), id)).status).toBe(403);
+    expect((await send(makeReport(), from("asha/renamed", "77", "3"), id)).status).toBe(201);
+  });
+
+  it("cannot reach a project of another repository", async () => {
+    const id = await connect("asha/shop");
+    expect((await send(makeReport(), from("ben/other", "88", "1"), id)).status).toBe(403);
+    expect((await send(makeReport(), from("ben/other", "88", "2"), "not-an-id")).status).toBe(403);
     expect(await db.$count(schema.runs)).toBe(0);
   });
 });

@@ -6,14 +6,15 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { describeProblem } from "@/lib/problems/describe-problem";
 import { recordProblems } from "@/lib/problems/record-problems";
-import { getPublicProject, hasMissedTwoNights } from "@/lib/projects/get-project";
+import { getProject, hasMissedTwoNights } from "@/lib/projects/get-project";
 import { listPublicPages } from "@/lib/public-pages";
-import { getPublicReport } from "@/lib/reports/get-report";
+import { getReport } from "@/lib/reports/get-report";
 import { SAMPLE_PROJECT_ID, seedSampleReport } from "@/lib/reports/sample-report";
 import { summariseReport } from "@/lib/reports/summarise-report";
 import type { CheckAttempt, IncomingReport } from "@/lib/schemas/incoming-report";
+import { judgeSpeed } from "@/lib/speed/detect-slow";
 import { publishStory, unpublishStory } from "@/lib/stories/publish-story";
-import { getPublicStory } from "@/lib/stories/public-stories";
+import { getStory } from "@/lib/stories/load-stories";
 
 type Check = IncomingReport["checks"][number];
 const db = drizzle({ client: new PGlite(), schema });
@@ -110,11 +111,11 @@ describe("the same problem on two nights", () => {
 
     await publishStory(db, story.id);
     for (const runId of [first, second]) {
-      const report = await getPublicReport(db, runId);
+      const report = await getReport(db, runId);
       expect(report?.stories).toMatchObject([{ id: story.id, timesSeen: 2 }]);
       expect(summariseReport(report!)).toMatchObject({ headline: story.headline, decisions: [{ id: story.id }] });
     }
-    expect((await getPublicStory(db, story.id))?.nights.map((n) => n.runId)).toEqual([second, first]);
+    expect((await getStory(db, story.id))?.nights.map((n) => n.runId)).toEqual([second, first]);
   });
 
   it("keeps different problems apart", async () => {
@@ -136,7 +137,7 @@ describe("a fixed problem", () => {
     const fixedRun = await night(2, [passed("Save")]);
     expect(await onlyProblem()).toMatchObject({ status: "fixed", fixedRunId: fixedRun });
     await publishStory(db, (await onlyStory()).id);
-    const report = await getPublicReport(db, fixedRun);
+    const report = await getReport(db, fixedRun);
     expect(summariseReport(report!)).toMatchObject({ headline: "1 problem is fixed", broke: [], decisions: [] });
 
     await night(3, [failed("Save")]);
@@ -169,14 +170,14 @@ describe("privacy", () => {
     const { id, publishedAt } = await onlyStory();
     expect(publishedAt).toBeNull();
     const hidden = async () => {
-      expect((await getPublicReport(db, runId))?.stories).toEqual([]);
-      expect(await getPublicStory(db, id)).toBeNull();
-      expect((await getPublicProject(db, projectId))?.stories).toEqual([]);
+      expect((await getReport(db, runId))?.stories).toEqual([]);
+      expect(await getStory(db, id)).toBeNull();
+      expect((await getProject(db, projectId))?.stories).toEqual([]);
       expect((await listPublicPages(db)).map((page) => page.path)).not.toContain(`/stories/${id}`);
     };
     await hidden();
     await publishStory(db, id);
-    const shown = await getPublicStory(db, id);
+    const shown = await getStory(db, id);
     expect(shown?.story.text).toContain("failed 3 times out of 3");
     expect(JSON.stringify(shown)).not.toContain("/api/notes");
     expect((await listPublicPages(db)).map((page) => page.path)).toContain(`/stories/${id}`);
@@ -189,9 +190,11 @@ describe("privacy", () => {
     const { id } = await onlyStory();
     await publishStory(db, id);
     await db.update(schema.projects).set({ isPublic: false });
-    expect(await getPublicStory(db, id)).toBeNull();
-    expect(await getPublicProject(db, projectId)).toBeNull();
-    expect(await listPublicPages(db)).toEqual([{ path: "/" }, { path: "/check" }, { path: "/city" }]);
+    expect(await getStory(db, id)).toBeNull();
+    expect(await getProject(db, projectId)).toBeNull();
+    expect(await listPublicPages(db)).toEqual(
+      ["/", "/check", "/city", "/connect", "/how-we-measure"].map((path) => ({ path })),
+    );
     await expect(publishStory(db, id)).rejects.toThrow("private");
   });
 
@@ -201,7 +204,7 @@ describe("privacy", () => {
     await expect(publishStory(db, id)).rejects.toThrow("after it is fixed");
     await night(2, [passed("Log in")]);
     await publishStory(db, id);
-    expect(await getPublicStory(db, id)).not.toBeNull();
+    expect(await getStory(db, id)).not.toBeNull();
   });
 });
 
@@ -227,7 +230,7 @@ it("keeps speed points for passed checks only, oldest first", async () => {
   await night(1, [passed("Open home")]);
   await night(2, [failed("Open home")]);
   await night(3, [passed("Open home")]);
-  const project = await getPublicProject(db, projectId);
+  const project = await getProject(db, projectId);
   expect(project?.speed[0]?.points.map((point) => point.startedAt.getUTCDate())).toEqual([1, 3]);
   expect(project?.history.map((run) => run.failed)).toEqual([0, 1, 0]);
 });
@@ -237,4 +240,30 @@ it("leaves samples out of the sitemap", async () => {
   const paths = (await listPublicPages(db)).map((page) => page.path);
   expect(paths).not.toContain(`/projects/${SAMPLE_PROJECT_ID}`);
   expect(await db.select().from(schema.projects).where(eq(schema.projects.isSample, true))).toHaveLength(1);
+});
+
+describe("speed", () => {
+  it("learns for 14 nights, then needs both an unusual and a 300 ms difference", () => {
+    const steady = [500, 510, 490, 505, 495, 500, 520, 480, 500, 510, 490, 505, 495, 500];
+    expect(judgeSpeed(5000, steady.slice(1))).toEqual({ kind: "learning", nights: 13 });
+    expect(judgeSpeed(900, steady).kind).toBe("slow");
+    // Unusual for this step, but only 200 ms.
+    expect(judgeSpeed(700, steady).kind).toBe("normal");
+    // 400 ms more, but this step always varies that much.
+    const noisy = [500, 1500, 700, 1300, 900, 1100, 500, 1500, 700, 1300, 900, 1100, 1000, 1000];
+    expect(judgeSpeed(1400, noisy).kind).toBe("normal");
+  });
+
+  it("reports a slow step as a problem until it is fast again", async () => {
+    const timed = (durationMs: number) => [{ ...passed("Open home"), durationMs }];
+    for (let day = 1; day <= 14; day++) await night(day, timed(300 + day));
+    expect(await db.$count(schema.problems)).toBe(0);
+    await night(15, timed(1200));
+    expect(await onlyProblem()).toMatchObject({ group: "slow_page", status: "open", severity: "low" });
+    expect((await onlyStory()).headline).toContain("slower than usual");
+    await night(16, timed(1210));
+    expect((await onlyProblem()).status).toBe("open");
+    await night(17, timed(310));
+    expect((await onlyProblem()).status).toBe("fixed");
+  });
 });

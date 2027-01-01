@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
-import { getPublicReport } from "@/lib/reports/get-report";
+import { getReport } from "@/lib/reports/get-report";
 import { SAMPLE_PROJECT_ID, seedSampleReport } from "@/lib/reports/sample-report";
 import { SAMPLE_RUN_ID } from "@/lib/site-config";
 
@@ -18,9 +18,9 @@ beforeEach(async () => {
   await seedSampleReport(db);
 });
 
-describe("getPublicReport", () => {
+describe("getReport", () => {
   it("returns the sample report, marked as a sample", async () => {
-    const report = await getPublicReport(db, SAMPLE_RUN_ID);
+    const report = await getReport(db, SAMPLE_RUN_ID);
     expect(report).toMatchObject({ projectName: "Demo Notes", isSample: true, status: "completed" });
     expect(report?.checks).toHaveLength(2);
     expect(report?.stories[0]).toMatchObject({
@@ -31,31 +31,31 @@ describe("getPublicReport", () => {
   });
 
   it("never includes private text or raw check details", async () => {
-    const json = JSON.stringify(await getPublicReport(db, SAMPLE_RUN_ID));
+    const json = JSON.stringify(await getReport(db, SAMPLE_RUN_ID));
     expect(json).not.toContain("POST /api/notes");
     expect(json).not.toContain("details");
   });
 
   it("hides every run of a private project", async () => {
     await db.update(schema.projects).set({ isPublic: false });
-    expect(await getPublicReport(db, SAMPLE_RUN_ID)).toBeNull();
+    expect(await getReport(db, SAMPLE_RUN_ID)).toBeNull();
   });
 
   it("hides a story with no publish date, and one with no public text", async () => {
     await db.update(schema.stories).set({ publishedAt: null });
-    expect((await getPublicReport(db, SAMPLE_RUN_ID))?.stories).toEqual([]);
+    expect((await getReport(db, SAMPLE_RUN_ID))?.stories).toEqual([]);
     await db.update(schema.stories).set({ publishedAt: new Date(), publicText: null });
-    expect((await getPublicReport(db, SAMPLE_RUN_ID))?.stories).toEqual([]);
+    expect((await getReport(db, SAMPLE_RUN_ID))?.stories).toEqual([]);
   });
 
   it("returns null for unknown and malformed IDs", async () => {
-    expect(await getPublicReport(db, "11111111-1111-4111-8111-111111111111")).toBeNull();
-    expect(await getPublicReport(db, "' or 1=1 --")).toBeNull();
+    expect(await getReport(db, "11111111-1111-4111-8111-111111111111")).toBeNull();
+    expect(await getReport(db, "' or 1=1 --")).toBeNull();
   });
 
   it("rejects a pull request link that is not on GitHub", async () => {
     await db.update(schema.fixes).set({ prUrl: "javascript:alert(1)" });
-    await expect(getPublicReport(db, SAMPLE_RUN_ID)).rejects.toThrow();
+    await expect(getReport(db, SAMPLE_RUN_ID)).rejects.toThrow();
   });
 });
 

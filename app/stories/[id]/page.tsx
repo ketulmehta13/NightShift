@@ -5,13 +5,14 @@ import { cache } from "react";
 import { layerClass } from "@/components/layers/layer-class";
 import { LayerStack } from "@/components/layers/layered-card";
 import { StoryCard } from "@/components/report/story-card";
+import { getViewerId } from "@/lib/auth/viewer";
 import { getDb } from "@/lib/db/client";
 import { formatDate } from "@/lib/format";
-import { getPublicStory } from "@/lib/stories/public-stories";
+import { getStory } from "@/lib/stories/load-stories";
 
 type Props = { params: Promise<{ id: string }> };
 
-const loadStory = cache((id: string) => getPublicStory(getDb(), id));
+const loadStory = cache(async (id: string) => getStory(getDb(), id, await getViewerId()));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const page = await loadStory((await params).id);

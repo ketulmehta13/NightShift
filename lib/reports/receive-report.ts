@@ -1,11 +1,11 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import type { JWTVerifyGetKey } from "jose";
+import { z } from "zod";
 import type { Database } from "@/lib/db/client";
-import { checks, projects, runs } from "@/lib/db/schema";
-import { recordFixes } from "@/lib/problems/record-fixes";
-import { recordProblems } from "@/lib/problems/record-problems";
+import { projects, runs } from "@/lib/db/schema";
 import { sanitize } from "@/lib/reports/sanitize";
-import { verifyWorkflowToken } from "@/lib/reports/verify-token";
+import { storeReport } from "@/lib/reports/store-report";
+import { verifyWorkflowToken, type WorkflowClaims } from "@/lib/reports/verify-token";
 import { incomingReportSchema, MAX_REPORT_BYTES } from "@/lib/schemas/incoming-report";
 
 type Result = { status: number; body: { error: string } | { runId: string; stored: boolean } };
@@ -26,10 +26,7 @@ export async function receiveReport(
   const claims = await verifyWorkflowToken(token, keys);
   if (!claims) return fail(401, "The token is not valid.");
 
-  const [project] = await db()
-    .select({ id: projects.id, branch: projects.branch })
-    .from(projects)
-    .where(eq(projects.repoId, claims.repository_id));
+  const project = await findProject(db(), request.headers.get("x-nightshift-project"), claims);
   if (!project) return fail(403, "This repository is not connected.");
   if (claims.ref !== `refs/heads/${project.branch}`) return fail(403, "Reports must come from the main branch.");
   if (!ALLOWED_EVENTS.has(claims.event_name)) return fail(403, "This workflow trigger is not allowed.");
@@ -54,19 +51,8 @@ export async function receiveReport(
   }
 
   return db().transaction(async (tx) => {
-    const [run] = await tx
-      .insert(runs)
-      .values({
-        projectId: project.id,
-        githubRunId: claims.run_id,
-        startedAt,
-        finishedAt,
-        status: report.status,
-      })
-      .onConflictDoNothing({ target: runs.githubRunId })
-      .returning({ id: runs.id });
-
-    if (!run) {
+    const runId = await storeReport(tx, { projectId: project.id, githubRunId: claims.run_id, report });
+    if (!runId) {
       const [existing] = await tx
         .select({ id: runs.id })
         .from(runs)
@@ -75,29 +61,28 @@ export async function receiveReport(
         ? { status: 200, body: { runId: existing.id, stored: false } }
         : fail(409, "This run belongs to another project.");
     }
-
-    if (report.checks.length > 0) {
-      await tx.insert(checks).values(
-        report.checks.map((check, position) => ({
-          runId: run.id,
-          position,
-          step: check.step,
-          result: check.result,
-          attempts: check.attempts.length,
-          durationMs: check.durationMs,
-          details: { attempts: check.attempts },
-        })),
-      );
-    }
-    await recordProblems(tx, { projectId: project.id, runId: run.id, startedAt, checks: report.checks });
-    await recordFixes(tx, run.id, report.fixes ?? []);
     // A valid signed report proves control of the repository.
     await tx
       .update(projects)
-      .set({ verifiedAt: new Date() })
+      .set({ verifiedAt: new Date(), repoId: claims.repository_id })
       .where(and(eq(projects.id, project.id), isNull(projects.verifiedAt)));
-    return { status: 201, body: { runId: run.id, stored: true } };
+    return { status: 201, body: { runId, stored: true } };
   });
+}
+
+/**
+ * A workflow that names its project can only reach one whose owner typed this repository's
+ * name. After the first report the numeric ID decides, because names can be reused.
+ */
+async function findProject(db: Database, projectId: string | null, claims: WorkflowClaims) {
+  const isThisRepository = eq(projects.repoId, claims.repository_id);
+  const isWaiting = and(isNull(projects.repoId), eq(projects.level, 3), eq(projects.repoName, claims.repository.toLowerCase()));
+  if (projectId !== null && !z.uuid().safeParse(projectId).success) return undefined;
+  const [project] = await db
+    .select({ id: projects.id, branch: projects.branch })
+    .from(projects)
+    .where(projectId === null ? isThisRepository : and(eq(projects.id, projectId), or(isThisRepository, isWaiting)));
+  return project;
 }
 
 /** Stops reading as soon as the limit is passed, whatever Content-Length claims. */

@@ -14,7 +14,7 @@ export const pullRequestUrlSchema = z
   .string()
   .regex(/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/);
 
-/** A published story. Private text is never part of it. */
+/** A story as one visitor may see it. Only the owner gets the last part. */
 export const publicStorySchema = z.object({
   id: z.uuid(),
   headline: z.string().min(1),
@@ -41,6 +41,9 @@ export const publicStorySchema = z.object({
       prUrl: pullRequestUrlSchema.nullable(),
       proof: proofSchema.nullable(),
     })
+    .nullable(),
+  ownerOnly: z
+    .object({ isPublished: z.boolean(), summary: z.string().nullable(), diff: z.string().nullable() })
     .nullable(),
 });
 export type PublicStory = z.infer<typeof publicStorySchema>;

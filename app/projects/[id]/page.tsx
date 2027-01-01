@@ -10,13 +10,15 @@ import { SpeedChart } from "@/components/project/speed-chart";
 import { StoryLink } from "@/components/report/report-view";
 import { SampleLabel } from "@/components/report/sample-label";
 import { StatusBadge } from "@/components/report/status-badge";
+import { getViewerId } from "@/lib/auth/viewer";
 import { getDb } from "@/lib/db/client";
 import { formatDate, formatTime } from "@/lib/format";
-import { getPublicProject, hasMissedTwoNights, type PublicProject } from "@/lib/projects/get-project";
+import { NIGHTS_TO_LEARN } from "@/lib/speed/detect-slow";
+import { getProject, hasMissedTwoNights, type ProjectData } from "@/lib/projects/get-project";
 
 type Props = { params: Promise<{ id: string }> };
 
-const loadProject = cache((id: string) => getPublicProject(getDb(), id));
+const loadProject = cache(async (id: string) => getProject(getDb(), id, await getViewerId()));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const project = await loadProject((await params).id);
@@ -52,6 +54,14 @@ export default async function ProjectPage({ params }: Props) {
             </a>
           )}
         </p>
+        {project.isOwner ? (
+          <p className="mt-4">
+            {project.isPublic ? "This project is public." : "This project is private. Only you can see it."}{" "}
+            <Link href={`/projects/${project.id}/settings`} className="text-primary underline">
+              Settings
+            </Link>
+          </p>
+        ) : null}
         {missedNights ? (
           <p className="mt-6 flex gap-2 rounded-lg border border-problem p-4">
             <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-problem" />
@@ -84,7 +94,15 @@ export default async function ProjectPage({ params }: Props) {
         ) : (
           <div className="mt-4 space-y-8">
             {project.speed.map(({ step, points }) => (
-              <SpeedChart key={step} step={step} points={points} />
+              <div key={step}>
+                <SpeedChart step={step} points={points} />
+                {points.length < NIGHTS_TO_LEARN ? (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    <strong>Learning.</strong> {points.length} of {NIGHTS_TO_LEARN} nights measured. After that, unusually
+                    slow nights are reported.
+                  </p>
+                ) : null}
+              </div>
             ))}
           </div>
         )}
@@ -109,7 +127,7 @@ export default async function ProjectPage({ params }: Props) {
   );
 }
 
-function RunResult({ run }: { run: PublicProject["history"][number] }) {
+function RunResult({ run }: { run: ProjectData["history"][number] }) {
   if (run.status === "running") return <span className="text-sm font-semibold">Running</span>;
   if (run.status === "failed" || run.total === 0) return <StatusBadge status="stopped" />;
   const status = run.failed > 0 ? "failed" : run.unstable > 0 ? "unstable" : "passed";

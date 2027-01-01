@@ -2,14 +2,15 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { ReportView } from "@/components/report/report-view";
+import { getViewerId } from "@/lib/auth/viewer";
 import { getDb } from "@/lib/db/client";
-import { getPublicReport } from "@/lib/reports/get-report";
+import { getReport } from "@/lib/reports/get-report";
 import { summariseReport } from "@/lib/reports/summarise-report";
 
 type Props = { params: Promise<{ runId: string }> };
 
 // Shared by the metadata and the page, so each visit reads the report once.
-const loadReport = cache((runId: string) => getPublicReport(getDb(), runId));
+const loadReport = cache(async (runId: string) => getReport(getDb(), runId, await getViewerId()));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const report = await loadReport((await params).runId);

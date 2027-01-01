@@ -2,14 +2,15 @@ import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/lib/db/client";
 import { checks, problems, projects, runs } from "@/lib/db/schema";
+import { isVisibleTo, type Viewer } from "@/lib/projects/visibility";
 import { publicReportSchema, type PublicReport } from "@/lib/schemas/report";
-import { loadPublicStories } from "@/lib/stories/public-stories";
+import { loadStories } from "@/lib/stories/load-stories";
 
 /**
- * Loads a report for any visitor. Returns null for an unknown run and for a
- * private project alike, so the answer never reveals that a private run exists.
+ * Loads a report for a visitor or the owner. Returns null for an unknown run and
+ * for somebody else's private project alike, so the answer never reveals that a private run exists.
  */
-export async function getPublicReport(db: Database, runId: string): Promise<PublicReport | null> {
+export async function getReport(db: Database, runId: string, viewer: Viewer = null): Promise<PublicReport | null> {
   if (!z.uuid().safeParse(runId).success) return null;
 
   const [run] = await db
@@ -24,7 +25,7 @@ export async function getPublicReport(db: Database, runId: string): Promise<Publ
     })
     .from(runs)
     .innerJoin(projects, eq(runs.projectId, projects.id))
-    .where(and(eq(runs.id, runId), eq(projects.isPublic, true)));
+    .where(and(eq(runs.id, runId), isVisibleTo(viewer)));
   if (!run) return null;
 
   const checkRows = await db
@@ -44,9 +45,10 @@ export async function getPublicReport(db: Database, runId: string): Promise<Publ
   return publicReportSchema.parse({
     ...run,
     checks: checkRows,
-    stories: await loadPublicStories(
+    stories: await loadStories(
       db,
       or(eq(problems.fixedRunId, runId), seen.length > 0 ? inArray(problems.id, seen) : undefined),
+      viewer,
     ),
   });
 }

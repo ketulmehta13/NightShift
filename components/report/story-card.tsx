@@ -1,4 +1,4 @@
-import { ExternalLinkIcon } from "lucide-react";
+import { ExternalLinkIcon, LockIcon } from "lucide-react";
 import { SampleLabel } from "@/components/report/sample-label";
 import { StatusBadge } from "@/components/report/status-badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -40,6 +40,11 @@ export function StoryCard({
           <SampleLabel />
         </div>
       ) : null}
+      {story.ownerOnly && !story.ownerOnly.isPublished ? (
+        <p className="mb-4 flex items-center gap-2 text-sm font-semibold">
+          <LockIcon aria-hidden="true" className="size-4" /> Private. Only you can see this.
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <StatusBadge status={story.status} />
         <span className="text-sm text-muted-foreground">{groupLabels[story.group]}</span>
@@ -65,6 +70,21 @@ export function StoryCard({
             <Row term="Fix attempts" value={String(fix.attempts)} />
             <Row term="Size of the change" value={`${proof.filesChanged} files, ${proof.linesChanged} lines`} />
           </dl>
+        </>
+      ) : null}
+
+      {story.ownerOnly?.summary ? (
+        <>
+          <Section className="mt-8 text-xl font-bold">What was tried</Section>
+          <p className="mt-2 max-w-prose whitespace-pre-line">{story.ownerOnly.summary}</p>
+        </>
+      ) : null}
+      {story.ownerOnly?.diff ? (
+        <>
+          <Section className="mt-8 text-xl font-bold">Code change</Section>
+          <pre tabIndex={0} aria-label="Code change" className="mt-2 max-h-96 overflow-auto rounded-lg border bg-layer p-4 font-mono text-sm">
+            {story.ownerOnly.diff}
+          </pre>
         </>
       ) : null}
 
