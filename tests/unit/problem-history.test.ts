@@ -191,7 +191,7 @@ describe("privacy", () => {
     await db.update(schema.projects).set({ isPublic: false });
     expect(await getPublicStory(db, id)).toBeNull();
     expect(await getPublicProject(db, projectId)).toBeNull();
-    expect(await listPublicPages(db)).toEqual([{ path: "/" }]);
+    expect(await listPublicPages(db)).toEqual([{ path: "/" }, { path: "/city" }]);
     await expect(publishStory(db, id)).rejects.toThrow("private");
   });
 
