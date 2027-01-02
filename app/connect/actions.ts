@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { getAuth } from "@/lib/auth/auth";
 import { requireViewer } from "@/lib/auth/viewer";
 import { getDb } from "@/lib/db/client";
-import { createProject, ProjectError } from "@/lib/projects/manage";
+import { readDatabaseUrl } from "@/lib/env";
+import { connectSite as connect } from "@/lib/projects/connect-site";
+import { ProjectError } from "@/lib/projects/manage";
 
 export async function signIn(): Promise<void> {
   const auth = getAuth();
@@ -21,15 +23,14 @@ export async function signIn(): Promise<void> {
 export async function connectSite(_: string | null, form: FormData): Promise<string | null> {
   const viewer = await requireViewer();
   const text = (name: string) => form.get(name) ?? "";
-  let id: string;
+  let next: string;
   try {
-    id = await createProject(getDb(), viewer.id, {
-      name: text("name"), url: text("url"), level: text("level"), repo: text("repo"), branch: text("branch"),
-    });
+    const input = { name: text("name"), url: text("url"), level: text("level"), repo: text("repo"), branch: text("branch") };
+    next = await connect(getDb(), viewer.id, input, { secret: readDatabaseUrl("DATABASE_URL") });
   } catch (error) {
     if (error instanceof ProjectError) return error.message;
     console.error("Could not connect a site:", error);
     return "The site could not be saved. Try again in a minute.";
   }
-  redirect(`/projects/${id}/settings`);
+  redirect(next);
 }

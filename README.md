@@ -13,7 +13,7 @@ The night shown is an invented example. The site also has [real reports](https:/
 | Level | What it does | What it needs |
 | --- | --- | --- |
 | 1. Quick check | Opens one page, times it, and looks for broken links and missing labels | A link |
-| 2. Nightly watch | Repeats that every night and keeps the history | A GitHub login, and proof that the site is yours |
+| 2. Nightly watch | Repeats that every night and keeps the history | A GitHub login and a link. Making reports public also needs proof that the site is yours |
 | 3. Test and fix | Uses the site with Playwright, and can open a pull request with a tested fix | Your repository, and your own AI key for fixes |
 
 Finding the cause and fixing it always needs the repository. NightShift never merges anything.

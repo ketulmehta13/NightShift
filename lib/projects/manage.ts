@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, max } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/lib/db/client";
 import { problems, projects, runs, stories } from "@/lib/db/schema";
@@ -9,7 +9,7 @@ export const MAX_PROJECTS = 3;
 
 const newProjectSchema = z
   .object({
-    name: z.string().trim().min(1, "Give the site a name.").max(80, "Use a shorter name."),
+    name: z.string().trim().max(80, "Use a shorter name."),
     url: z.string().trim().min(1, "Enter the address of the live site.").max(500),
     level: z.enum(["2", "3"], { error: "Choose a level." }).transform(Number),
     repo: z.string().trim().toLowerCase().transform((text) => text.replace(/^(https:\/\/)?github\.com\//, "").replace(/(\.git)?\/*$/, "")),
@@ -26,7 +26,7 @@ export class ProjectError extends Error {}
 export async function createProject(db: Database, ownerId: string, input: unknown): Promise<string> {
   const parsed = newProjectSchema.safeParse(input);
   if (!parsed.success) throw new ProjectError(parsed.error.issues[0]!.message);
-  const { name, level, repo, branch } = parsed.data;
+  const { level, repo, branch } = parsed.data;
   let url: URL;
   try {
     url = parseAddress(parsed.data.url);
@@ -35,6 +35,7 @@ export async function createProject(db: Database, ownerId: string, input: unknow
   }
   if (url.username || url.password) throw new ProjectError("Leave the sign-in details out of the address.");
 
+  const name = parsed.data.name || url.hostname.replace(/^www\./, "").slice(0, 80);
   const [row] = await db.select({ owned: count() }).from(projects).where(eq(projects.ownerId, ownerId));
   if (row!.owned >= MAX_PROJECTS) throw new ProjectError(`You can connect up to ${MAX_PROJECTS} sites.`);
   const [project] = await db
@@ -45,16 +46,15 @@ export async function createProject(db: Database, ownerId: string, input: unknow
 }
 
 export function listOwnProjects(db: Database, ownerId: string) {
-  const lastRun = sql<Date | null>`(select max(${runs.startedAt}) from ${runs} where ${runs.projectId} = ${projects.id})`.mapWith(
-    (value: string) => new Date(value),
-  );
   return db
     .select({
       id: projects.id, name: projects.name, url: projects.url, level: projects.level,
-      isPublic: projects.isPublic, verifiedAt: projects.verifiedAt, lastRun,
+      isPublic: projects.isPublic, verifiedAt: projects.verifiedAt, lastRun: max(runs.startedAt),
     })
     .from(projects)
+    .leftJoin(runs, eq(runs.projectId, projects.id))
     .where(eq(projects.ownerId, ownerId))
+    .groupBy(projects.id)
     .orderBy(asc(projects.name));
 }
 
@@ -77,8 +77,9 @@ export async function getOwnProject(db: Database, ownerId: string, id: string) {
 }
 export type OwnProject = NonNullable<Awaited<ReturnType<typeof getOwnProject>>>;
 
+/** Only a proven owner can publish, so nobody can publish reports about another person's site. */
 export async function setProjectPublic(db: Database, ownerId: string, id: string, isPublic: boolean): Promise<void> {
-  await db.update(projects).set({ isPublic }).where(owned(ownerId, id));
+  await db.update(projects).set({ isPublic }).where(and(owned(ownerId, id), isPublic ? isNotNull(projects.verifiedAt) : undefined));
 }
 
 export async function deleteProject(db: Database, ownerId: string, id: string): Promise<void> {

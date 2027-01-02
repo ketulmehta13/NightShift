@@ -9,6 +9,7 @@ import * as schema from "@/lib/db/schema";
 import { checkSite } from "@/lib/nightly/check-site";
 import { runNightly } from "@/lib/nightly/run-nightly";
 import { getProject } from "@/lib/projects/get-project";
+import { connectSite } from "@/lib/projects/connect-site";
 import { createProject, deleteProject, getOwnProject, listOwnProjects, ownsStory, setProjectPublic } from "@/lib/projects/manage";
 import { PROOF_PATH, proofText, provesOwnership } from "@/lib/projects/verify-site";
 import type { Network } from "@/lib/quick-check/safe-fetch";
@@ -65,6 +66,9 @@ describe("private projects", () => {
   it("keeps private text private after the project and the story are public", async () => {
     const { projectId, runId, storyId } = await ashasNight();
     await setProjectPublic(db, "asha", projectId, true);
+    expect((await getOwnProject(db, "asha", projectId))?.isPublic).toBe(false);
+    await db.update(schema.projects).set({ verifiedAt: new Date() });
+    await setProjectPublic(db, "asha", projectId, true);
     expect((await getReport(db, runId, "ben"))?.stories).toEqual([]);
     await publishStory(db, storyId);
     const seen = JSON.stringify([await getStory(db, storyId, "ben"), await getReport(db, runId), await getProject(db, projectId)]);
@@ -92,13 +96,37 @@ describe("private projects", () => {
 });
 
 it("refuses bad projects and more than three", async () => {
-  await expect(createProject(db, "asha", { ...site, name: " " })).rejects.toThrow("name");
   await expect(createProject(db, "asha", { ...site, url: "ftp://x.example" })).rejects.toThrow("http");
   await expect(createProject(db, "asha", { ...site, url: "https://me:pw@x.example" })).rejects.toThrow("sign-in");
   await expect(createProject(db, "asha", { ...site, level: "1" })).rejects.toThrow("level");
   await expect(createProject(db, "asha", { ...site, level: "3", repo: "x" })).rejects.toThrow("owner/name");
   for (let i = 0; i < 3; i++) await createProject(db, "asha", site);
   await expect(createProject(db, "asha", site)).rejects.toThrow("up to 3");
+});
+
+describe("connecting a site", () => {
+  const secret = "only-for-tests";
+  const link = { ...site, name: "", url: "https://www.shop.example/start" };
+
+  it("needs only a link, and has a private report at once", async () => {
+    const next = await connectSite(db, "asha", link, { secret, check: async () => report(null) });
+    const [project] = await listOwnProjects(db, "asha");
+    expect(next).toBe(`/projects/${project!.id}`);
+    expect(project).toMatchObject({ name: "shop.example", isPublic: false });
+    expect(project!.lastRun).toBeInstanceOf(Date);
+  });
+
+  it("does not keep an address that never answers", async () => {
+    const silent = report("The site did not answer.");
+    silent.checks[0]!.attempts[0]!.status = null;
+    await expect(connectSite(db, "asha", link, { secret, check: async () => silent })).rejects.toThrow("did not answer");
+    expect(await listOwnProjects(db, "asha")).toEqual([]);
+  });
+
+  it("does not check a repository project itself", async () => {
+    const check = async () => expect.fail("This must not run.");
+    expect(await connectSite(db, "asha", { ...site, level: "3", repo: "a/b" }, { secret, check })).toMatch(/settings$/);
+  });
 });
 
 describe("the nightly watch", () => {
@@ -141,15 +169,13 @@ describe("the nightly watch", () => {
     expect((await getOwnProject(db, "asha", projectId))!.stories).toMatchObject([{ group: "broken_link" }]);
   });
 
-  it("checks only proven Level 2 sites, once a night, and survives a failure", async () => {
-    const add = async (ownerId: string, name: string, isProven: boolean, level = "2") => {
-      const id = await createProject(db, ownerId, { ...site, name, level, repo: "a/b", url: `${name}.example` });
-      if (isProven) await db.update(schema.projects).set({ verifiedAt: new Date() }).where(eq(schema.projects.id, id));
+  it("checks every Level 2 site without any proof, once a night, and survives a failure", async () => {
+    const add = async (ownerId: string, name: string, level = "2") => {
+      await createProject(db, ownerId, { ...site, name, level, repo: "a/b", url: `${name}.example` });
     };
-    await add("asha", "good", true);
-    await add("asha", "unproven", false);
-    await add("asha", "repo", true, "3");
-    await add("ben", "crash", true);
+    await add("asha", "good");
+    await add("asha", "repo", "3");
+    await add("ben", "crash");
     const visited: string[] = [];
     const check = async (address: string) => {
       visited.push(new URL(address).hostname);

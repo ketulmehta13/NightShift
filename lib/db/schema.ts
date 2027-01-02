@@ -110,7 +110,7 @@ export const projects = pgTable(
     repoName: text("repo_name"),
     // GitHub's numeric repository ID, kept as text. Set by the first signed report.
     repoId: text("repo_id").unique(),
-    // Level 2 owners put this on their site or in their DNS records.
+    // Level 2 owners put this on their site or in their DNS records, only to make reports public.
     verifyCode: uuid("verify_code").notNull().defaultRandom(),
     // Reports are accepted only from this branch.
     branch: text("branch").notNull().default("main"),

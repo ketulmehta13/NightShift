@@ -84,6 +84,17 @@ test.describe("with two people", () => {
     await expect(page.getByText("You have not connected a site yet.")).toBeVisible();
   });
 
+  test("a nightly watch asks only for a link, and explains an address that cannot be opened", async ({ browser }) => {
+    const page = await openAs(browser, "asha");
+    await page.goto("/connect");
+    await page.getByLabel("Live address").fill("http://127.0.0.1");
+    await page.getByRole("button", { name: "Start watching" }).click();
+    await expect(page.locator("#connect-error")).not.toBeEmpty();
+    await page.goto("/account");
+    await expect(page.getByRole("heading", { name: "My sites" })).toBeVisible();
+    await expect(page.getByText("127.0.0.1")).toHaveCount(0);
+  });
+
   test("signing in starts at GitHub and asks only for the name and email", async ({ request }) => {
     const response = await request.post("/api/auth/sign-in/social", {
       data: { provider: "github", callbackURL: "/account" },

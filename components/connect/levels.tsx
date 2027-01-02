@@ -6,7 +6,7 @@ const levels = [
   },
   {
     name: "2. Nightly watch",
-    needs: "Needs a GitHub login and proof that the site is yours.",
+    needs: "Needs a GitHub login and a link. Nothing to install.",
     text: "Repeats that check every night and keeps the history. It can see that something broke, but not why.",
   },
   {

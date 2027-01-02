@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, lt, or, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { projects, runs } from "@/lib/db/schema";
 import { storeReport } from "@/lib/reports/store-report";
@@ -7,13 +7,14 @@ import { checkSite } from "./check-site";
 
 export const MAX_SITES = 40;
 const AT_ONCE = 5;
-const MIN_GAP_MS = 20 * 60 * 60 * 1000;
+/** Stops a repeated call from checking twice, but still includes sites connected during the day. */
+const MIN_GAP_MS = 6 * 60 * 60 * 1000;
 /** Leaves time to finish before Vercel stops the function. */
 const MAX_START_MS = 200_000;
 
 type Options = { now?: Date; check?: (url: string) => Promise<IncomingReport> };
 
-/** Checks every site with proven ownership once a night, the longest-waiting first. */
+/** Checks every connected Level 2 site once a night, the longest-waiting first. */
 export async function runNightly(db: Database, { now = new Date(), check = checkSite }: Options = {}) {
   const lastRun = sql`(select max(${runs.startedAt}) from ${runs} where ${runs.projectId} = ${projects.id})`;
   const waiting = await db
@@ -23,7 +24,6 @@ export async function runNightly(db: Database, { now = new Date(), check = check
       and(
         eq(projects.level, 2),
         eq(projects.isSample, false),
-        isNotNull(projects.verifiedAt),
         or(sql`${lastRun} is null`, lt(lastRun, new Date(now.getTime() - MIN_GAP_MS))),
       ),
     )

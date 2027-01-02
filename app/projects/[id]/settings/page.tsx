@@ -24,8 +24,9 @@ export default async function SettingsPage({ params }: { params: Promise<{ id: s
   const viewer = await requireViewer();
   const project = await getOwnProject(getDb(), viewer.id, (await params).id);
   if (!project) notFound();
-  const isConnected = project.verifiedAt !== null;
-  const setup = project.level === 2 ? <NightlyWatchSetup project={project} /> : <TestAndFixSetup project={project} />;
+  const isVerified = project.verifiedAt !== null;
+  const isNightlyWatch = project.level === 2;
+  const isConnected = isNightlyWatch || isVerified;
 
   return (
     <LayerStack>
@@ -40,25 +41,27 @@ export default async function SettingsPage({ params }: { params: Promise<{ id: s
           ) : (
             <>
               <CircleDashedIcon aria-hidden="true" className="size-5" />
-              {project.level === 2 ? "Waiting for the code" : "Waiting for the first report"}
+              Waiting for the first report
             </>
           )}
         </p>
         {isConnected ? (
           <>
             <p className="mt-2">
-              {project.level === 2 ? "It is checked every night. " : ""}
+              {isNightlyWatch ? "It is checked every night. " : ""}
               <Link href={`/projects/${project.id}`} className="text-primary underline">
                 See its history
               </Link>
             </p>
-            <details className="mt-6 rounded-lg border border-input p-4">
-              <summary className="cursor-pointer font-semibold">Setup steps</summary>
-              {setup}
-            </details>
+            {isNightlyWatch ? null : (
+              <details className="mt-6 rounded-lg border border-input p-4">
+                <summary className="cursor-pointer font-semibold">Setup steps</summary>
+                <TestAndFixSetup project={project} />
+              </details>
+            )}
           </>
         ) : (
-          setup
+          <TestAndFixSetup project={project} />
         )}
 
         <h2 className={heading}>Who can see it</h2>
@@ -67,9 +70,16 @@ export default async function SettingsPage({ params }: { params: Promise<{ id: s
             ? "Everyone can see this project, its step names and its results. Stories stay private until you publish each one."
             : "Only you can see this project."}
         </p>
-        <form action={changeVisibility.bind(null, project.id, !project.isPublic)} className="mt-4">
-          <SubmitButton variant="outline">{project.isPublic ? "Make it private" : "Make it public"}</SubmitButton>
-        </form>
+        {project.isPublic || isVerified ? (
+          <form action={changeVisibility.bind(null, project.id, !project.isPublic)} className="mt-4">
+            <SubmitButton variant="outline">{project.isPublic ? "Make it private" : "Make it public"}</SubmitButton>
+          </form>
+        ) : isNightlyWatch ? (
+          <details className="mt-4 rounded-lg border border-input p-4">
+            <summary className="cursor-pointer font-semibold">Make it public (optional)</summary>
+            <OwnershipProof project={project} />
+          </details>
+        ) : null}
 
         <h2 className={heading}>Stories</h2>
         {project.stories.length === 0 ? (
@@ -125,13 +135,15 @@ function StoryRow({ story, isProjectPublic }: { story: OwnProject["stories"][num
   );
 }
 
-function NightlyWatchSetup({ project }: { project: OwnProject }) {
+function OwnershipProof({ project }: { project: OwnProject }) {
   const site = new URL(project.url);
   const code = proofText(project.verifyCode);
   return (
     <>
-      <h2 className={heading}>Prove that the site is yours</h2>
-      <p className="mt-2">Do one of these two things, then press the button.</p>
+      <p className="mt-4">
+        The nightly check works without this. Before others can see the reports, prove that the site is yours: do one of
+        these two things, then press the button.
+      </p>
       <h3 className="mt-6 text-xl font-bold">Add a file</h3>
       <p className="mt-2">
         Put this text at <span className="font-mono text-sm break-all">{site.origin + PROOF_PATH}</span>. In a Next.js or

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 const inputClass = "mt-2 block h-12 w-full rounded-lg border border-input bg-transparent px-4 text-base placeholder:text-muted-foreground";
 
 const levels = [
-  { value: "2", name: "Nightly watch", text: "Opens your page and follows its links every night. You prove that the site is yours." },
+  { value: "2", name: "Nightly watch", text: "Opens your page and follows its links every night. You only need the link." },
   {
     value: "3",
     name: "Test and fix",
@@ -50,12 +50,12 @@ export function ConnectForm({ action }: { action: Action }) {
         ))}
       </fieldset>
       <label className="block font-semibold">
-        Name
-        <input {...field("name")} required maxLength={80} autoComplete="off" placeholder="My site" />
-      </label>
-      <label className="block font-semibold">
         Live address
         <input {...field("url")} required maxLength={500} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://example.com" />
+      </label>
+      <label className="block font-semibold">
+        Name (optional)
+        <input {...field("name")} maxLength={80} autoComplete="off" placeholder="My site" />
       </label>
       {level === "3" ? (
         <>
@@ -71,7 +71,7 @@ export function ConnectForm({ action }: { action: Action }) {
       ) : null}
       <div>
         <Button type="submit" size="lg" disabled={isSaving}>
-          {isSaving ? "Saving…" : "Continue"}
+          {level === "2" ? (isSaving ? "Checking your site…" : "Start watching") : isSaving ? "Saving…" : "Continue"}
         </Button>
         <p id="connect-error" role="alert" className="mt-4 font-semibold text-problem empty:hidden">
           {error}

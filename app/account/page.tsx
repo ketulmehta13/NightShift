@@ -28,14 +28,14 @@ export default async function AccountPage() {
             {projects.map((project) => (
               <li key={project.id}>
                 <Link
-                  href={project.verifiedAt ? `/projects/${project.id}` : `/projects/${project.id}/settings`}
+                  href={project.level === 2 || project.verifiedAt ? `/projects/${project.id}` : `/projects/${project.id}/settings`}
                   className="flex items-center justify-between gap-4 rounded-lg border border-input p-4"
                 >
                   <span className="min-w-0">
                     <span className="block text-xl font-bold">{project.name}</span>
                     <span className="block text-sm text-muted-foreground">
                       {project.isPublic ? "Public" : "Private"}.{" "}
-                      {!project.verifiedAt
+                      {project.level !== 2 && !project.verifiedAt
                         ? "Not connected yet: finish the setup."
                         : project.lastRun
                           ? `Last checked ${formatDate(project.lastRun)}.`
